@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pump Fiction</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
 /* VOICE work, строгий минимализм UFUND: черный, тонкие линии, ничего лишнего
    IDEA терминал аналитика: таблицы и граф как биржевой экран
@@ -119,6 +119,69 @@ footer{padding:0 max(4vw,16px) 48px}
 .csv{float:right;margin:0 0 8px 8px;padding:5px 10px;min-height:28px;font-size:11px;color:var(--mute)}
 .spark{display:block;width:100%;height:auto;margin:4px 0 6px}
 .lg{display:flex;flex-wrap:wrap;gap:12px;font:11px "JetBrains Mono",monospace;color:var(--mute)}
+
+/* ===== skin: onchain.cc style — near-black, rounded cards, pill nav, lavender accent ===== */
+:root{--bg:#050505;--ink:#f5f5f7;--ink2:#c9c9cf;--mute:#86868f;--rule:rgba(255,255,255,.07);--panel:#0c0c0e;--card:#0d0d10;--track:rgba(255,255,255,.06);--line2:rgba(255,255,255,.12);--hover:rgba(255,255,255,.035);--acc:#8f84f7;--acc2:#b7aefc;--team:#34d399;--coral:#f87171;--r:16px;--sans:"Google Sans Flex","Inter",system-ui,-apple-system,sans-serif}
+:root[data-theme=light]{--bg:#f6f6f8;--ink:#111114;--ink2:#3a3a42;--mute:#7b7b86;--rule:rgba(0,0,0,.08);--panel:#fff;--card:#fff;--track:rgba(0,0,0,.06);--line2:rgba(0,0,0,.14);--hover:rgba(0,0,0,.03);--acc:#6d5ff0;--acc2:#5446d8;--team:#10a46a;--coral:#e5484d}
+body{font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.005em}
+h1,h2,h3,.kpi b,.tc .row b,.sig summary b{font-family:var(--sans)!important;letter-spacing:-.02em}
+.mono,.kpi span,th,.note,.tag,.addr,.chip,.tabs a,td.n,.meta,.legend,.lg,.seg button,.btn,.tg,details summary,.tc h4,.tc .row span,.load,.fig .hint,.cl .mem button,.sig summary .tk,.stack td::before{font-family:var(--sans)!important}
+/* header: logo · pill nav · theme */
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px max(2.4vw,14px);border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px)}
+.top h1{order:1;font-size:20px;font-weight:700;letter-spacing:-.03em;max-width:none}
+.top h1 a::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:linear-gradient(135deg,var(--acc2),var(--acc));box-shadow:0 0 12px var(--acc);vertical-align:1px}
+.tabs{order:2;margin:0;gap:2px;padding:4px;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule)}
+.tabs a{padding:7px 16px;border:0!important;border-radius:999px;font-size:14px;font-weight:500;color:var(--mute)}
+.tabs a:hover{color:var(--ink);background:var(--hover)}
+.tabs a.on{color:var(--ink);background:rgba(255,255,255,.09)}
+:root[data-theme=light] .tabs a.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.top .meta{order:3;margin:0 0 0 auto;font-size:12px}
+.theme{order:4;position:static!important;border:0;border-radius:999px;padding:8px 16px;min-height:34px;font:600 13px var(--sans)!important;color:#fff;background:linear-gradient(135deg,var(--acc2),var(--acc));cursor:pointer}
+main{padding:20px max(2.4vw,14px) 56px}
+/* cards */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px;border:0;margin-bottom:20px}
+.kpi{border:0!important;border-radius:var(--r);padding:16px 18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--rule)}
+.kpi b{font-weight:600;font-size:24px}.kpi span{font-size:13px}
+.card,.cl,.fig{border:0!important;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--rule)}
+.cl{margin-bottom:10px}
+.card h3{font-weight:600}.tc h3{font-size:26px}
+.tc .row{border:0;gap:8px;margin:14px 0}.tc .row div{border:0;border-radius:12px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule)}.tc .row b{font-weight:600;font-size:17px}
+.tc h4{font-size:11px;font-weight:600;letter-spacing:.08em}
+.kv{border-bottom-color:var(--rule)}
+/* tables inside a card */
+.scroll{border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--rule)}
+table{background:transparent}
+th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:12px 12px;border-bottom:1px solid var(--rule)}th.n{font-size:11px}
+td{padding:11px 12px;border-bottom:1px solid var(--rule)}tbody tr:last-child td{border-bottom:0}
+th.s.on{color:var(--acc2)}
+tr.click:hover{background:var(--hover)}tr.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+tr.grp td{padding:18px 12px 8px;font-size:14px;border-bottom:1px solid var(--rule)}tr.grp b{font-weight:600}
+td.n{font-size:13px}
+/* pills */
+.seg{gap:2px;padding:4px;border:0;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule)}
+.seg button{border-radius:999px;padding:6px 14px;min-height:30px;font-size:13px;font-weight:500}
+.seg button.on{background:rgba(255,255,255,.09);color:var(--ink)}
+:root[data-theme=light] .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.btn{border:0;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:500;background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn:hover{box-shadow:inset 0 0 0 1px var(--acc)}
+.csv{float:none}
+.tg{border:0;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--hover);color:var(--mute)}
+.tg.p{color:var(--team);background:color-mix(in srgb,var(--team) 12%,transparent)}
+.tg.x{color:var(--coral);background:color-mix(in srgb,var(--coral) 13%,transparent)}
+.tag{border-radius:999px;padding:1px 9px}
+.sq i{border-radius:2px}.sq i.on{background:var(--acc)}
+input,select{border:0;border-radius:999px;padding:9px 16px;min-height:40px;font:14px var(--sans);background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)}
+input:focus,select:focus{outline:0;box-shadow:inset 0 0 0 1px var(--acc)}
+.meter,.bar{border-radius:999px;overflow:hidden}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}
+.more{border:0;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--rule);padding:0 16px;margin-top:12px}
+.more>summary{padding:14px 0;font-weight:500}
+.sig{border-top:1px solid var(--rule)}
+details summary{font-size:13px}
+a{text-decoration-color:var(--line2)}
+.side{top:84px;max-height:calc(100vh - 96px)}
+@media(max-width:900px){.top .meta{order:5;flex-basis:100%;margin:0}.tabs{order:3;flex-basis:100%;overflow-x:auto}}
+@media(max-width:600px){.scroll{background:transparent;box-shadow:none;border-radius:0}.stack tbody tr{padding:12px 4px}.kpi b{font-size:20px}}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -137,7 +200,6 @@ footer{padding:0 max(4vw,16px) 48px}
 </header>
 <div class="load" id="load">Загружаю данные…</div>
 <main id="main" hidden>
-</section>
 <section class="view" id="v-signals">
 <div class="kpis" id="kpis"></div>
 <div class="grid2">
