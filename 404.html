@@ -26,11 +26,7 @@ h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;letter-spaci
 .top{border-bottom:1px solid var(--rule);background:var(--bg);padding:28px max(4vw,16px) 0}
 .top h1{font-size:clamp(26px,3.2vw,40px);max-width:26ch;text-wrap:balance}
 .top p{margin:10px 0 0;color:var(--mute);max-width:80ch}
-.chips{display:flex;flex-wrap:wrap;gap:0;margin:20px 0 0;border:1px solid var(--rule);width:max-content;max-width:100%}
-.chip{flex:none;border:0;border-right:1px solid var(--rule);background:transparent;color:var(--mute);padding:10px 16px;font-size:13px;cursor:pointer;min-height:40px}
-.chip:last-child{border-right:0}
-.chip:hover{color:var(--ink)}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:inline-flex}.chips select{min-width:150px;font-weight:600}
 .tabs{display:flex;gap:24px;margin-top:18px;overflow-x:auto}
 .tabs a{flex:none;padding:12px 0;text-decoration:none;color:var(--mute);font-size:13px;white-space:nowrap;border-bottom:1px solid transparent}
 .tabs a:hover{color:var(--ink)}
@@ -78,7 +74,7 @@ details summary{cursor:pointer;color:var(--mute);font:12px "JetBrains Mono",mono
 .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media(max-width:900px){.grid2,.two{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
 @media(max-width:600px){table{font-size:12px}th,td{padding:6px 4px}.fig{height:62vh}.tabs{gap:16px}
-.chips{flex-wrap:nowrap;overflow-x:auto;width:auto;scrollbar-width:none}.tabs{scrollbar-width:none}.chips::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .top{padding-top:20px}.top h1{font-size:30px}
 main{padding:16px 16px 48px}
 .kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpi b{font-size:22px}
@@ -154,8 +150,7 @@ footer{padding:0 max(4vw,16px) 48px}
 </div>
 </section>
 <section class="view" id="v-wallets">
-<div class="chips"></div>
-<div class="controls" style="margin-top:14px">
+<div class="controls" style="margin-top:20px"><span class="chips"></span>
 <input id="q" type="search" placeholder="Адрес или метка, по всем токенам" aria-label="Поиск по адресу">
 <select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select>
 </div>
@@ -165,8 +160,7 @@ footer{padding:0 max(4vw,16px) 48px}
 </div>
 </section>
 <section class="view" id="v-graph">
-<div class="chips"></div>
-<div class="seg" id="gseg" style="margin-top:14px"><button data-m="g" class="on">Граф</button><button data-m="c">Кластеры</button></div>
+<div class="controls" style="margin-top:20px;align-items:center"><span class="chips"></span><div class="seg" id="gseg" style="margin:0"><button data-m="g" class="on">Граф</button><button data-m="c">Кластеры</button></div></div>
 <div class="grid2">
 <div>
 <div id="gwrap">
@@ -265,8 +259,8 @@ const PAT=[
 ];
 function catOf(w,t){const r=w.toks[t];if(!r)return'other';if(r.cat==='group')return'group';const g=r.gf&&r.gf['Бот'];if(g&&g.inn>0&&r.cat!=='cex'&&r.cat!=='dex'&&r.cat!=='team')return'linked';return r.cat}
 function col(c){return{group:css('--coral'),linked:css('--coral'),team:css('--team'),cex:css('--cex'),dex:css('--dex'),other:css('--other'),hub:css('--dex')}[c]||css('--other')}
-function setTok(t){tok=t;document.querySelectorAll('.chips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));renderWallets();if(view==='graph')buildGraph();if(D&&document.getElementById('side0').innerHTML)tokenCard(t);setHash()}
-function chips(){document.querySelectorAll('.chips').forEach(el=>{el.innerHTML=TK.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${t===tok}">${t}</button>`).join('');el.onclick=e=>{const b=e.target.closest('.chip');if(b)setTok(b.dataset.t)}})}
+function setTok(t){tok=t;document.querySelectorAll('.chips select').forEach(x=>x.value=t);renderWallets();if(view==='graph')buildGraph();if(D&&document.getElementById('side0').innerHTML)tokenCard(t);setHash()}
+function chips(){const G=[['early','Ранний профиль'],['run','Уже в росте'],['stop','Выводит на рынок'],['none','Профиля нет']];const h='<select aria-label="Токен">'+G.map(([g,n])=>{const L=NOW.filter(r=>r[5]===g);return L.length?`<optgroup label="${n}">`+L.map(r=>`<option value="${r[0]}"${r[0]===tok?' selected':''}>${r[0]} · ${r[6].n}</option>`).join('')+'</optgroup>':''}).join('')+'</select>';document.querySelectorAll('.chips').forEach(el=>{el.innerHTML=h;el.firstChild.onchange=e=>setTok(e.target.value)})}
 const UNL=[
 ['B2','ежемесячные разлоки около 3,3-3,6 млн B2 (1,6-1,7% предложения) до 2033 года','совпадает с ежемесячными выплатами вестинговых адресов команды, которые видны ончейн','https://app.tokenomics.com/tokenomics/bsquared-network/unlocks'],
 ['AIN','данные агрегаторов противоречат друг другу: по одним график завершен, по другим в обороте около 31%','не подтверждено','https://tokenomist.ai/infinity-ground'],
@@ -362,7 +356,7 @@ function renderMkt(){nowSig()}
 function hsec(h){document.querySelectorAll('#hseg button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));document.querySelectorAll('#v-history .hs').forEach(d=>d.hidden=d.dataset.h!==h)}
 document.getElementById('hseg').onclick=e=>{const b=e.target.closest('button');if(b)hsec(b.dataset.h)};
 function tokenCard(t,scroll){
-tok=t;document.querySelectorAll('.chips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));renderMkt();renderWallets();
+tok=t;document.querySelectorAll('.chips select').forEach(x=>x.value=t);renderMkt();renderWallets();
 const m=D.tokens[t],s=m.supply,b=m.bsc,oi=oiOf(m),u=UNL.find(x=>x[0]===t),f=FUTS.find(x=>x[0]===t);
 const C=[['group','var(--coral)','группа'],['team','var(--team)','команда'],['cex','var(--cex)','биржи'],['alpha','#f0b90b','Alpha'],['dex','var(--dex)','пулы'],['other','var(--other)','прочие'],['outside','var(--out)','вне топ-200']];
 const pats=PAT.filter(p=>p.tok==='все'||p.tok.split(/,\s*/).includes(t));
@@ -551,7 +545,7 @@ if(Array.isArray(oih)&&oih.length>=8)q.oi7=(+oih[oih.length-1].sumOpenInterestVa
 o.mk[k]=q;const tail=kl.slice(-70);o.px[k]=tail.map(x=>x[2]);o.d0[k]=new Date(tail[0][0]).toISOString().slice(0,10)};
 const worker=async()=>{while(qi<TK.length){const k=TK[qi++];try{await one(k)}catch(e){}}};await Promise.all([worker(),worker(),worker(),worker()]);
 if(ok>=TK.length/2){try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}apply(o)}}
-function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);NOW=calcNow();renderMkt();tokenCard(keep);nowSig()}
+function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);NOW=calcNow();chips();renderMkt();tokenCard(keep);nowSig()}
 const BUILD='0';const BASE=PM?'/':'';let VQ='';
 async function boot(){
 D=await (await fetch(BASE+'core.json'+(PM?'?v='+BUILD:''),{cache:'no-cache'})).json();Object.assign(D,{wallets:{},edges:[],hubs:[],clusters:[],multi:[]});VQ=PM?'?v='+((D.snap||{}).block||BUILD):'';NOW=calcNow();DEF=NOW[0][0];tok=DEF;document.getElementById('home').setAttribute('href','#signals/'+DEF);document.getElementById('stamp').textContent='переводы — '+snapStr();
