@@ -560,7 +560,7 @@ o.mk[k]=q;const tail=kl.slice(-70);o.px[k]=tail.map(x=>x[2]);o.d0[k]=new Date(ta
 const worker=async()=>{while(qi<TK.length){const k=TK[qi++];try{await one(k)}catch(e){}}};await Promise.all([worker(),worker(),worker(),worker()]);
 if(ok>=TK.length/2){try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}apply(o)}}
 function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);NOW=calcNow();renderMkt();tokenCard(keep);nowSig()}
-const BUILD='1796240336';const BASE=PM?'/':'';let VQ='';
+const BUILD='0';const BASE=PM?'/':'';let VQ='';
 async function boot(){
 D=await (await fetch(BASE+'core.json'+(PM?'?v='+BUILD:''),{cache:'no-cache'})).json();Object.assign(D,{wallets:{},edges:[],hubs:[],clusters:[],multi:[]});VQ=PM?'?v='+((D.snap||{}).block||BUILD):'';NOW=calcNow();document.getElementById('stamp').textContent='снимок '+snapStr();document.getElementById('nowts').textContent=snapStr()+' · счет из 10 баллов';
 document.getElementById('load').hidden=true;document.getElementById('main').hidden=false;
