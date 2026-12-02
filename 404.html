@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pump Fiction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, строгий минимализм UFUND: черный, тонкие линии, ничего лишнего
+   IDEA терминал аналитика: таблицы и граф как биржевой экран
+   PICTURE граф связей, группа белым, остальное оттенками серого
+   COLOUR #000 фон, #f2f2f2 текст, серые ступени, белый — только группа
+   TYPE Inter Tight 300/500 + JetBrains Mono для цифр и подписей
+   LAYOUT тонкая шапка, вкладки подчеркиванием, слева граф/таблица, справа карточка; на телефоне столбик */
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--ink2:#cfcfcf;--mute:#7a7a7a;--rule:#1c1c1c;--panel:#070707;--track:#111;--line2:#2a2a2a;--hover:#0d0d0d;--edge:#3a3a3a;--coral:#ff5a4e;--team:#3ecf8e;--cex:#4c8dff;--dex:#a78bfa;--other:#555;--out:#222}
+:root[data-theme=light]{color-scheme:light;--bg:#fff;--ink:#111;--ink2:#333;--mute:#777;--rule:#e6e6e6;--panel:#fafafa;--track:#ececec;--line2:#d0d0d0;--hover:#f3f3f3;--edge:#c4c4c4;--coral:#e8432f;--team:#1fa36a;--cex:#2f6fe0;--dex:#7c5ce6;--other:#b5b5b5;--out:#e9e9e9}
+.theme{position:absolute;top:24px;right:max(4vw,16px);border:1px solid var(--line2);background:var(--bg);color:var(--ink);font:12px 'JetBrains Mono',monospace;padding:8px 12px;cursor:pointer;min-height:36px}.top{position:relative}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;letter-spacing:-.02em;line-height:1.1;margin:0}
+.mono,.kpi span,th,.note,.tag,.addr,.chip,.tabs a,td.n{font-family:"JetBrains Mono",ui-monospace,monospace}
+.top{border-bottom:1px solid var(--rule);background:var(--bg);padding:28px max(4vw,16px) 0}
+.top h1{font-size:clamp(26px,3.2vw,40px);max-width:26ch;text-wrap:balance}
+.top p{margin:10px 0 0;color:var(--mute);max-width:80ch}
+.chips{display:flex;flex-wrap:wrap;gap:0;margin:20px 0 0;border:1px solid var(--rule);width:max-content;max-width:100%}
+.chip{flex:none;border:0;border-right:1px solid var(--rule);background:transparent;color:var(--mute);padding:10px 16px;font-size:13px;cursor:pointer;min-height:40px}
+.chip:last-child{border-right:0}
+.chip:hover{color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs{display:flex;gap:24px;margin-top:18px;overflow-x:auto}
+.tabs a{flex:none;padding:12px 0;text-decoration:none;color:var(--mute);font-size:13px;white-space:nowrap;border-bottom:1px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{color:var(--ink);border-bottom-color:var(--ink)}
+main{padding:24px max(4vw,16px) 56px}
+.view{display:none}.view.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-bottom:28px}
+.kpi{background:var(--bg);padding:14px 16px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}.kpi b{display:block;font:300 28px "Inter Tight";white-space:nowrap}.kpi span{color:var(--mute);font-size:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--bg)}
+th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-size:11px;color:var(--mute);font-weight:400}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+tr.click{cursor:pointer}tr.click:hover{background:var(--hover)}
+.bar{display:flex;height:6px;overflow:hidden;min-width:140px;background:var(--track)}
+.bar i{display:block;height:100%}
+.meter{position:relative;height:6px;background:var(--track);min-width:80px}.meter i{position:absolute;inset:0 auto 0 0;background:var(--mute)}.meter.hot i{background:var(--coral)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--mute);margin:10px 0 16px;font-family:"JetBrains Mono",monospace}
+.legend .lk::before{background:var(--bg)!important;box-shadow:inset 0 0 0 1px var(--coral)}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--c);vertical-align:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px;align-items:start}
+.fig{position:relative;height:min(72vh,660px);min-height:380px;border:1px solid var(--rule);background:var(--panel);overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fig .hint{position:absolute;left:12px;bottom:10px;font:11px "JetBrains Mono",monospace;color:var(--mute)}
+.card{border:1px solid var(--rule);padding:18px;background:var(--bg)}
+.card h3{font-size:22px;overflow-wrap:anywhere}
+.card .sub{color:var(--mute);font-size:12px;margin:6px 0 12px;overflow-wrap:anywhere}
+.card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:13px}.card dt{color:var(--mute)}.card dd{margin:0;overflow-wrap:anywhere}
+.card p b{font-weight:500}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border:1px solid var(--line2);color:var(--mute);margin:0 4px 4px 0;white-space:nowrap}
+.tag.group,.tag.strong{background:var(--coral);color:#fff;border-color:var(--coral)}.tag.team{border-color:var(--team);color:var(--team)}.tag.medium{border-color:#777;color:var(--ink)}.tag.weak{color:var(--mute)}
+.addr{font-variant-numeric:tabular-nums;font-size:12px;overflow-wrap:anywhere}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+input,select{font:16px Inter;padding:9px 12px;border:1px solid var(--line2);border-radius:0;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+.pat{border-top:1px solid var(--rule);padding:20px 0;display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:20px}
+.pat h3{font-size:19px}.pat p{margin:0 0 8px;color:var(--ink2)}
+.cl{border:1px solid var(--rule);padding:16px;margin-bottom:-1px;background:var(--bg)}
+.cl h3{font-size:18px;margin-top:6px}.cl .mem{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cl .mem button{font:12px "JetBrains Mono",monospace;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:4px 8px;cursor:pointer;min-height:30px}
+.cl .mem button:hover{border-color:var(--ink)}
+.lnk{font:inherit;border:0;padding:0;background:none;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.load{padding:40px max(4vw,16px);color:var(--mute);font-family:"JetBrains Mono",monospace}
+.note{font-size:12px;color:var(--mute)}
+details summary{cursor:pointer;color:var(--mute);font:12px "JetBrains Mono",monospace}
+.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:900px){.grid2,.two{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.pat{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:12px}th,td{padding:6px 4px}.fig{height:62vh}.tabs{gap:16px}
+.chips{flex-wrap:nowrap;overflow-x:auto;width:auto;scrollbar-width:none}.tabs{scrollbar-width:none}.chips::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.top{padding-top:20px}.top h1{font-size:30px}
+main{padding:16px 16px 48px}
+.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpi b{font-size:22px}
+.stack thead{display:none}.stack tbody tr{display:block;padding:10px 0;border-bottom:1px solid var(--rule)}
+.stack td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:0;padding:3px 0;text-align:right!important;white-space:normal}
+.stack td::before{content:attr(data-l);flex:none;max-width:45%;color:var(--mute);font:11px "JetBrains Mono",monospace;text-align:left}
+.stack td:empty{display:none}.stack td>*{text-align:right}.stack .bar,.stack .meter{flex:1;min-width:90px}
+.stack td:first-child{font-size:15px;display:block;text-align:left!important}.stack td:first-child::before{display:none}.stack td:first-child>*{text-align:left}
+.cl{padding:12px}.pat{padding:14px 0}
+.card dl{grid-template-columns:minmax(0,1fr)}.card dd{margin-bottom:6px}
+}
+
+.meta{margin:8px 0 0;color:var(--mute);font:12px "JetBrains Mono",monospace}
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.sec h2{font-size:22px}
+th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--ink)}th.s.on{color:var(--ink)}
+tr.sel{background:var(--track)}
+.seg{display:inline-flex;border:1px solid var(--rule);margin-bottom:14px}
+.seg button{border:0;background:transparent;color:var(--mute);padding:8px 14px;font:12px "JetBrains Mono",monospace;cursor:pointer;min-height:36px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.tc h3{font-size:30px}.tc .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin:14px 0}
+.tc .row div{padding:10px 12px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}.tc .row b{display:block;font:300 18px "Inter Tight";white-space:nowrap}.tc .row span{font:11px "JetBrains Mono",monospace;color:var(--mute)}
+.tc h4{font:11px "JetBrains Mono",monospace;color:var(--mute);font-weight:400;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--rule);font-size:13px}.kv span:first-child{color:var(--mute)}.kv span:last-child{text-align:right}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:8px 12px;font:12px "JetBrains Mono",monospace;cursor:pointer;min-height:36px;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.sig{border-top:1px solid var(--rule)}
+.sig summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;color:var(--ink);font:14px Inter,sans-serif}
+.sig summary::-webkit-details-marker{display:none}
+.sig summary b{font:400 16px "Inter Tight";}
+.sig summary .s{grid-column:1/-1;color:var(--ink2);font-size:13px}
+.sig summary .tk{font:11px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.sig[open] summary b{color:var(--coral)}
+.sig .body{padding:0 0 16px;color:var(--ink2);max-width:80ch}
+.chk{list-style:none;padding:0;margin:0}.chk li{padding:7px 0;border-bottom:1px solid var(--rule);font-size:13px;color:var(--ink2)}
+.chk li::before{content:"—";color:var(--mute);margin-right:10px}
+.more{margin-top:28px;border-top:1px solid var(--rule)}.more>summary{padding:14px 0;font-size:13px;color:var(--ink)}
+.dot{display:inline-block;width:8px;height:8px;margin-right:6px}
+footer{padding:0 max(4vw,16px) 48px}
+@media(max-width:600px){.tc .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tc h3{font-size:26px}}
+.csv{float:right;margin:0 0 8px 8px;padding:5px 10px;min-height:28px;font-size:11px;color:var(--mute)}
+.spark{display:block;width:100%;height:auto;margin:4px 0 6px}
+.lg{display:flex;flex-wrap:wrap;gap:12px;font:11px "JetBrains Mono",monospace;color:var(--mute)}
+</style>
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+<button class="theme" id="theme" aria-label="Тема">светлая</button>
+<h1>Pump Fiction</h1>
+<p class="meta">30 токенов BNB Chain · <span id="stamp">снимок 02.12.2026, 16:35 UTC</span></p>
+<nav class="tabs" id="tabs">
+<a href="#tokens" data-v="tokens">Токены</a>
+<a href="#signals" data-v="signals">Сигналы</a>
+<a href="#graph" data-v="graph">Связи</a>
+<a href="#wallets" data-v="wallets">Кошельки</a>
+<a href="#group" data-v="group">Группа</a>
+</nav>
+</header>
+<div class="load" id="load">Загружаю данные…</div>
+<main id="main" hidden>
+<section class="view" id="v-tokens">
+<div class="kpis" id="kpis"></div>
+<div class="grid2">
+<div>
+<div class="legend"><span style="--c:var(--coral)">группа</span><span style="--c:var(--team)">команда</span><span style="--c:var(--cex)">биржи</span><span style="--c:var(--dex)">пулы и Alpha</span><span style="--c:var(--other)">прочие</span></div>
+<button class="btn csv" data-csv="mkt">CSV</button><div class="scroll"><table id="mkt" class="stack"></table></div>
+</div>
+<aside class="side" id="side0"></aside>
+</div>
+</section>
+<section class="view" id="v-signals">
+<div class="sec"><h2>Сейчас под рост и набор</h2><span class="note">02.12.2026, 16:35 UTC · признаков из 10</span></div>
+<button class="btn csv" data-csv="now">CSV</button><div class="scroll"><table id="now" class="stack"></table></div>
+<details open class="more" style="margin:8px 0 28px;border-top:0"><summary>10 признаков и 2 стоп-фактора</summary><p class="note" style="font-family:Inter;margin:0 0 4px">Квадратики в таблице идут в этом же порядке, слева направо.</p><ol class="note" style="font-family:Inter;line-height:1.7;max-width:80ch">
+<li>обвал — цена на 50% и больше ниже максимума за 90 дней;</li>
+<li>база — за 7 дней от −10% до +20% и за 30 дней не выше +30%: падение остановилось, рост не начался;</li>
+<li>набор — чистый приток токенов в группу от $10 000 за 14 дней;</li>
+<li>перекладки «бот ↔ хранилища» — от $250 000 за 14 дней;</li>
+<li>контроль — у группы от 10% оборота;</li>
+<li>малый оборот — в обороте до 25% предложения;</li>
+<li>плечо — открытый интерес от 50% капитализации;</li>
+<li>интерес растет — открытый интерес на Binance +15% за 7 дней;</li>
+<li>расклад — толпа в шорте или топ-трейдеры длиннее толпы в 1,3 раза;</li>
+<li>поступление — на кастоди пришло от $100 000 за 30 дней или недавно был разлок.</li></ol>
+<p class="note" style="font-family:Inter;max-width:80ch">Стоп-факторы: токен уже вырос на 50% и больше за 30 дней; группа за 14 дней вывела на рынок на $250 000 больше, чем набрала. Такие токены внизу таблицы. Это совпадение признаков, а не прогноз.</p><p class="note" style="font-family:Inter;max-width:80ch">Слабые места: пороги подобраны по нескольким эпизодам с октября 2026 года и на прошлых пампах не проверены; все признаки весят одинаково; потоки группы видны только по последним 200 переводам каждого кошелька, поэтому в активных токенах набор и перекладки занижены; «поступление» срабатывает у 20 токенов из 30.</p></details>
+<div class="grid2 two" style="margin-bottom:28px">
+<div><h4 class="note" style="margin:0 0 6px">ПЕРЕД РОСТОМ</h4><ul class="chk">
+<li>до этого обвал на 50-90%</li>
+<li>группа набирает на дне</li>
+<li>перекладки «бот ↔ хранилища» — $4-22 млн в неделю</li>
+<li>в обороте 13-23% предложения</li>
+<li>счета в шорте, топ-трейдеры в лонге</li>
+<li>рядом разлок или поступление на кастоди</li></ul></div>
+<div><h4 class="note" style="margin:0 0 6px">ПЕРЕД ПАДЕНИЕМ</h4><ul class="chk">
+<li>группа выводит токены на рынок в рост</li>
+<li>открытый интерес на максимуме</li>
+<li>фандинг 0,3-0,5% за 4 часа</li>
+<li>счета переходят в лонг, топ-трейдеры выходят</li>
+<li>крупный холдер продает разом</li>
+<li>вестинг команды уходит на биржу</li></ul></div>
+</div>
+<div class="sec"><h2>Паттерны</h2><span class="note">нажмите, чтобы раскрыть</span></div>
+<div id="pats"></div>
+<details class="more"><summary>Пампы и действия группы</summary><button class="btn csv" data-csv="pumps">CSV</button><div class="scroll"><table id="pumps" class="stack"></table></div></details>
+<details class="more"><summary>Фьючерсы Binance, 30-60 дней</summary><button class="btn csv" data-csv="futs">CSV</button><div class="scroll"><table id="futs" class="stack"></table></div></details>
+<details class="more"><summary>Выводы</summary><div id="tlx" style="max-width:80ch;color:var(--ink2)"></div></details>
+</section>
+<section class="view" id="v-graph">
+<div class="chips"></div>
+<div class="seg" id="gseg" style="margin-top:14px"><button data-m="g" class="on">Граф</button><button data-m="c">Кластеры</button></div>
+<div class="grid2">
+<div>
+<div id="gwrap">
+<div class="legend"><span style="--c:var(--coral)">группа</span><span class="lk">получали от бота</span><span style="--c:var(--team)">команда</span><span style="--c:#555">прочие</span><span style="--c:var(--dex)">общие контрагенты</span></div>
+<div class="fig" id="fig"><canvas id="cv"></canvas><div class="hint">колесо — масштаб · клик — кошелек</div></div>
+<p class="note" id="gnote"></p>
+</div>
+<div id="cwrap" hidden>
+<div class="controls"><select id="cs" aria-label="Сила связи"><option value="">Все кластеры</option><option value="strong">Сильные</option><option value="medium">Средние</option><option value="weak">Слабые</option></select></div>
+<div id="cls"></div>
+</div>
+</div>
+<aside class="side" id="side1"></aside>
+</div>
+</section>
+<section class="view" id="v-wallets">
+<div class="chips"></div>
+<div class="controls" style="margin-top:14px">
+<input id="q" type="search" placeholder="Адрес или метка, по всем токенам" aria-label="Поиск по адресу">
+<select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select>
+</div>
+<div class="grid2">
+<div class="scroll"><button class="btn csv" data-csv="wt">CSV</button><table id="wt" class="stack"></table><p class="note" id="wnote"></p></div>
+<aside class="side" id="side2"></aside>
+</div>
+</section>
+<section class="view" id="v-group">
+<p style="max-width:70ch;color:var(--ink2);margin:0 0 20px">Профессиональный маркет-мейкер: около $0,5 млрд в BTC, золоте, стейблах и десятках токенов Binance Alpha. Название фирмы ончейн не видно.</p>
+<button class="btn csv" data-csv="gw">CSV</button><div class="scroll"><table id="gw" class="stack"></table></div>
+<p class="note" style="margin-top:8px">Оценки BscScan и Etherscan на 02.12.2026, 12:10 UTC. Для неликвидных токенов они могут быть неточными.</p>
+<div class="grid2 two" style="margin-top:28px"><div><h4 class="note" style="margin:0 0 6px">BNB CHAIN, ТОП ПОЗИЦИЙ</h4><table id="gb"></table></div><div><h4 class="note" style="margin:0 0 6px">ETHEREUM, ТОП ПОЗИЦИЙ</h4><table id="ge"></table></div></div>
+</section>
+</main>
+<footer><details class="more"><summary>Методика и исключенные токены</summary>
+<ul class="chk" style="max-width:80ch">
+<li>топ-200 холдеров каждого токена и до 200 последних переводов каждого холдера, BscScan</li>
+<li>цена, капитализация и оборот — CoinGecko; открытый интерес — Binance, Bybit, Bitget, Aster</li>
+<li>доли считаются по предложению в BNB Chain. «Команда» — казны, вестинг и кошельки-раздатчики, определенные по переводам, а также крупные контракты блокировок. В SHELL, KGEN и NAORIS это крупные кошельки без меток, принадлежность не подтверждена</li>
+<li>таблица пампов: потоки группы видны только по последним 200 переводам каждого кошелька</li>
+<li>группа — кастоди 0x543714, бот 0xED9Ab5, хранилища 0x4cAd1e и 0xaDFffc, оператор и кошелек комиссий</li>
+<li>отбор: через адреса маркет-мейкера прошло 785 токенов; в анализе все, где у него есть позиция и есть перп на Binance Futures. Капитализация не критерий. AEON взят как исключение: перпа на Binance у него нет, только на Bybit, Bitget и Aster</li>
+</ul>
+<button class="btn csv" data-csv="excl">CSV</button><div class="scroll" style="margin-top:14px"><table id="excl" class="stack"></table></div>
+</details></footer>
+<script>
+{
+const TK=['B2','AIN','JCT','OPEN','ARIA','EVAA','OPN','AEON','AIO','UAI','LIGHT','DOS','BANK','TUT','KGEN','BEAT','BLUAI','BTR','APR','EDEN','ARX','GWEI','STAR','NAORIS','XNY','BILL','FHE','SHELL','VELVET','BLESS'];
+const CATN={group:'группа',linked:'получал от бота',team:'команда',cex:'биржа',dex:'пул / Alpha',other:'прочие'};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sh=a=>a?a.slice(0,8)+'…'+a.slice(-4):'';
+const fmt=(v,d=0)=>v==null||isNaN(v)?'—':Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:0});
+const usd=v=>v==null?'—':v>=1e9?'$'+fmt(v/1e9,2)+' млрд':v>=1e6?'$'+fmt(v/1e6,v>=1e8?0:1)+' млн':'$'+fmt(v,0);
+const amt=v=>v>=1e9?fmt(v/1e9,2)+' млрд':v>=1e6?fmt(v/1e6,2)+' млн':fmt(v,0);
+const price=p=>'$'+(p<0.01?p.toFixed(5):p<1?p.toFixed(3):p.toFixed(2)).replace('.',',');
+const PM=/^pumpfiction\.cc$/.test(location.hostname);const cur=()=>PM?(location.pathname.length>1?'#'+location.pathname.slice(1).replace(/\/$/,''):location.hash):location.hash;const go=v=>{if(PM){history.pushState(null,'','/'+v);route()}else location.hash=v};const H0=cur();let D,tok='B2',view='tokens',srt={k:'mcap',d:-1},WROWS=[],curW=null;
+const PAT=[
+{t:'Кастоди получил пакеты 16 токенов за пять дней',s:'05-09.11 кастоди получил крупные пакеты 16 токенов с кошельков, которые больше ничем не торговали, — сейчас около $12 млн. С тех пор он их не трогал. Похоже на пакетную передачу токенов маркет-мейкеру по договорам.',tok:'UAI, AIO, AEON, LIGHT, DOS, KGEN, BEAT, BTR, APR, EDEN, ARX, GWEI, STAR, NAORIS, BILL, BLESS',p:'С 05.11 по 09.11.2026 кастоди 0x543714 получил пакеты 16 токенов, каждый с одного-двух адресов, которые больше ничем не торговали. По текущим ценам: KGEN — около $1,4 млн, UAI — $1,4 млн, DOS — $1,4 млн, BEAT — $1,2 млн, LIGHT — $1 млн, AIO — $0,8 млн, APR — $0,75 млн, BTR — $0,68 млн, EDEN — $0,63 млн, ARX — $0,55 млн, GWEI — $0,46 млн, STAR — $0,44 млн, BLESS — $0,44 млн, NAORIS — $0,41 млн, BILL — $0,37 млн, AEON — $0,19 млн; всего около $12 млн. В UAI видно происхождение: три кошелька наполнил контракт команды 0xc79b88 в ноябре 2025 года, ровно через год они за минуту отдали кастоди 47,9 млн UAI. В AIO кошелек получил токены от второго крупнейшего холдера 0x207d87. В части токенов (GWEI, BILL, KGEN, EDEN, ARX) у кастоди 19-37% всего предложения в BNB Chain. После поступления кастоди эти токены не двигал. Так обычно выглядит передача токенов маркет-мейкеру по договорам (заем или опцион). Сами договоры ончейн не видны, вывод не подтвержден.',a:['0x543714f349970cd3b02d6dc6a85ac8641f2bb3a3']},
+{t:'UAI: памп через день после поступления',s:'Через день после поступления +50% при объеме фьючерсов $406 млн, затем −73% за три дня. Группа на падении добирала.',tok:'UAI',p:'UAI упал с $0,307 (31.10) до $0,079 (04.11), 05.11 кастоди получил 47,9 млн UAI, 06.11 цена выросла на 50% до $0,141 при объеме фьючерсов Binance $406 млн за сутки — в 7-10 раз больше обычного. Затем за три дня падение на 73% до $0,0387. 08-09.11, на падении, бот перевел в хранилище 2 25,8 млн UAI (около $1,2 млн) — похоже на набор на дне. Продаж группы на споте в эти дни не видно, кастоди свои 47,9 млн UAI не трогал. Кто открывал позиции на фьючерсах, ончейн не установить. На 06.11.2026 был назначен перенесенный разлок инвесторов UAI, так что пакет на кастоди мог быть разблокированными токенами инвесторов. Это не подтверждено.'},
+{t:'Высокая доля группы в мелких токенах',s:'LIGHT — 82% оборота, UAI — 42%, AIO — 37%, DOS — 48% всего DOS в BNB Chain.',tok:'LIGHT, UAI, AIO, DOS, BLESS, BLUAI',p:'У группы 35,2 млн LIGHT (около $8,2 млн) — 82% оборота по данным CoinGecko; оборот, вероятно, занижен, но концентрация все равно крайняя. UAI: 99,4 млн (около $2,9 млн), 42% оборота. AIO: 85,3 млн (около $2,5 млн), 37%. AEON: 36,1 млн (около $0,6 млн), 14%. DOS: 19,4 млн (около $1,4 млн), 10% оборота и 48% всего DOS в BNB Chain. BLESS: 320,6 млн (около $5,2 млн), 17% оборота и 37% всего BLESS в BNB Chain. BLUAI: 422,9 млн (около $2,8 млн), 34% оборота. В BANK и TUT доля 3-4%. За 30 дней UAI подешевел на 82%, DOS — на 65%, BANK — на 46%, TUT — на 31%, AIO — на 10%, LIGHT почти не изменился.'},
+{t:'Одни и те же кошельки во всех токенах',s:'Кастоди или бот — в топ-200 всех 30 токенов. На адресах группы около $230 млн в BNB Chain и $260 млн в Ethereum.',tok:'все',p:'Кастоди 0x543714 или бот 0xED9Ab5 входят в топ-200 холдеров каждого из 30 токенов. В 12 токенах, пришедших в ноябре, есть только кастоди. Кастоди хранит позиции, бот торгует (2,88 млн транзакций). Всего на шести адресах группы около $230 млн в BNB Chain и около $260 млн в Ethereum — см. вкладку «Группа». Газ хранилищам группы приходил с одного биржевого кошелька Bitget 3, кастоди — через контракт C739Cb.',a:['0x543714f349970cd3b02d6dc6a85ac8641f2bb3a3','0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771']},
+{t:'Группа пришла осенью и сопровождает пампы',s:'Бот создан около 30.09.2026. С октября рост AIN, JCT, ARIA и EVAA идет вместе с перекладками на $4-22 млн.',tok:'AIN, JCT, ARIA, EVAA',p:'Бот создан около 30.09.2026, и до сентября 2026 года следов группы в этих токенах нет. С октября каждое крупное движение AIN, JCT, ARIA и EVAA идет вместе с перекладками между ботом и хранилищами на $4-22 млн. В AIN группа вывела на рынок около $9 млн в рост и после пика 01.11 — цена упала на 64%, открытый интерес на Binance сократился с $70 млн до $10 млн. Подробно — во вкладке «Цена и фьючерсы».'},
+{t:'Бот раскладывает токены по новым кошелькам',s:'10.10 бот за час отправил 1,42 млн B2 (около $637 000) на пять новых кошельков с газом от Gate 1.',tok:'B2',p:'10.10.2026 за час бот отправил 1 418 090 B2 (около $637 000 по цене того дня, $0,45) на пять только что созданных кошельков. Газ всем пяти дали с одной биржи (Gate 1), у каждого 1-3 транзакции. Четыре кошелька до сих пор не двигались. Пятый 07.11 переслал 395 717 B2 (около $151 000), вероятно, на депозит Gate. 20.10.2026 бот так же отправил 33 248 B2 (около $14 000) на кошелек 0x462607.',cl:'bot'},
+{t:'Токены команды уходят группе и не продаются',s:'23 млн OPEN команды ушли группе за день до листинга и не продавались. В B2 — 8,4 млн B2.',tok:'OPEN, B2',p:'OPEN: за день до листинга команда выпустила 50 млн OPEN. 15.09.2025 23 млн из них (около $20 млн по цене $0,86) ушли на кошелек комиссий группы, 18.10.2025 — оператору, 06.11.2026 — в кастоди (к тому моменту они стоили около $1,9 млн). Продаж из этой позиции не было. B2: 30.04.2025 команда передала кошельку комиссий 8,4 млн B2 (около $4,9 млн по цене $0,59).'},
+{t:'Перекладки между ботом и хранилищами во время роста',s:'JCT — 1,30 млрд (около $5,2 млн), AIN — 22,7 млн (около $6,1 млн), ARIA — 23,2 млн (около $1,4 млн).',tok:'JCT, AIN, ARIA',p:'JCT: 02-18.11.2026 бот отправил кошельку группы 0xa4856e 1,30 млрд JCT в 69 переводах — около $5,2 млн по ценам тех дней. AIN: 01-06.11.2026, на пике роста, хранилище 0xaDFffc и бот обменялись 22,7 млн AIN в 9 переводах — около $6,1 млн. ARIA: 01.10-12.11.2026 хранилище 0x4cAd1e и бот — 23,2 млн ARIA в 22 переводах, около $1,4 млн.'},
+{t:'Продажа ботом мелкими частями',s:'02.10-25.11 бот отправил на Binance 4,88 млн OPEN в 105 переводах — около $0,46 млн.',tok:'OPEN',p:'С 02.10 по 25.11.2026 бот отправил на депозит Binance 0x06fd4b 4,88 млн OPEN в 105 переводах — около $0,46 млн по средней цене периода ($0,095). Цена за это время снизилась с $0,12 до $0,077. Кастоди и хранилища в это время не двигались.'},
+{t:'Крупные получатели от бота',s:'Три кошелька получили от бота крупные суммы AIN, JCT и OPN. Похоже на внебиржевые сделки, не подтверждено.',tok:'AIN, JCT, OPN',p:'AIN: 0x8047a4 (№7, 40 млн AIN, сейчас около $3,9 млн) начал покупать 16.09.2026 — в день, когда 0xFaef39 продал 135,6 млн AIN. 29.10, во время роста, он получил от бота 1,72 млн AIN (около $251 000). JCT: 0x4ff0a5 получил от бота 97 млн JCT в 10 переводах (около $479 000). OPN: 0xf584f8 отправил кошельку группы 0xC7d3C8 4,64 млн OPN (около $203 000) и получил от бота 323 114 OPN (около $20 000). Это похоже на внебиржевые сделки с группой, принадлежность кошельков к группе не подтверждена.',a:['0x8047a4','0x4ff0a5','0xf584f8']},
+{t:'Команды раздают токены через отдельные адреса',s:'Казны и мультисиги JCT, AIN, ARIA и B2 раздают токены холдерам через отдельные адреса.',tok:'JCT, AIN, ARIA, B2',p:'JCT: контракт 0x0d484e, созданный командным адресом 0x6EF191, при каждой выплате отправляет 85% получателю и 15% на 0x9884bb. Вместе с получателями у этого контура около 484 млн JCT (около $0,74 млн по текущей цене). AIN: казна 0x66bff7 с апреля по ноябрь 2026 раздала 20 холдерам 75,7 млн AIN (около $8 млн по ценам тех дней). B2: мультисиг 0xa8fa83 раздал вестинговым адресам 20,8 млн B2 (около $10 млн). ARIA: 0x3fae83 раздал токены холдерам с №1 по №7.'},
+{t:'Фьючерсы больше спота',s:'Открытый интерес EVAA — $233 млн при капитализации $99 млн. В JCT и ARIA он почти равен капитализации.',tok:'EVAA, JCT, ARIA',p:'Открытый интерес по EVAA — $233 млн при капитализации $99 млн (в 2,3 раза больше). По JCT — $16,6 млн при капитализации $16,6 млн, по ARIA — $42,2 млн при $44,6 млн. При такой доле фьючерсов движение спота, которым управляет группа, сильно отражается на ликвидациях.'},
+{t:'Слабые сигналы',s:'Общие биржевые кошельки газа у группы и части холдеров B2 и AIN. Связь не доказана.',tok:'B2, AIN',p:'Bitget 3 — тот же биржевой кошелек, что давал газ хранилищам группы, — дал газ 8 холдерам B2 и AIN. Два из них — кошельки с одной транзакцией: 29.08.2026 они вывели с Bitget 536 492 B2 (около $243 000). Binance Hot Wallet 19, с которого газ получил оператор группы, дал газ продавцу вестинга B2 и активному трейдеру 0x7817db. Это общие биржевые кошельки, поэтому связь не доказана.'}
+];
+function catOf(w,t){const r=w.toks[t];if(!r)return'other';if(r.cat==='group')return'group';const g=r.gf&&r.gf['Бот'];if(g&&g.inn>0&&r.cat!=='cex'&&r.cat!=='dex'&&r.cat!=='team')return'linked';return r.cat}
+function col(c){return{group:css('--coral'),linked:css('--coral'),team:css('--team'),cex:css('--cex'),dex:css('--dex'),other:css('--other'),hub:css('--dex')}[c]||css('--other')}
+function setTok(t){tok=t;document.querySelectorAll('.chips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));renderWallets();if(view==='graph')buildGraph();if(D&&document.getElementById('side0').innerHTML)tokenCard(t);setHash()}
+function chips(){document.querySelectorAll('.chips').forEach(el=>{el.innerHTML=TK.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${t===tok}">${t}</button>`).join('');el.onclick=e=>{const b=e.target.closest('.chip');if(b)setTok(b.dataset.t)}})}
+const UNL=[
+['B2','ежемесячные разлоки около 3,3-3,6 млн B2 (1,6-1,7% предложения) до 2033 года','совпадает с ежемесячными выплатами вестинговых адресов команды, которые видны ончейн','https://app.tokenomics.com/tokenomics/bsquared-network/unlocks'],
+['AIN','данные агрегаторов противоречат друг другу: по одним график завершен, по другим в обороте около 31%','не подтверждено','https://tokenomist.ai/infinity-ground'],
+['JCT','10.11.2026 — первый крупный разлок, около 1,18 млрд JCT (2,35% предложения); инвесторы — 18 месяцев линейно с ноября 2026, команда — 3 года с мая 2026','в эти же дни, 02-18.11.2026, бот передал кошельку группы 0xa4856e 1,30 млрд JCT. Связь с разлоком не подтверждена','https://www.bitrue.com/blog/jct-token-unlock'],
+['OPEN','ежедневные разлоки около 612 570 OPEN (экосистема, инвесторы, команда) до сентября 2029 года','постоянное давление предложения около 0,06% в день','https://coinlaunch.space/projects/openledger/vesting/'],
+['ARIA','21.11.2026 — 36,67 млн ARIA (3,67% предложения); полный разлок к августу 2029 года','в апреле 2026 ARIA упал на 85-91% после продажи 45,6 млн токенов кластером из 8 кошельков (по данным EmberCN)','https://www.coinglass.com/currencies/ARIA/vesting'],
+['EVAA','всего 50 млн, в обороте около 6,6 млн; график разлоков агрегаторы не отслеживают','команда держит около 42% предложения в BNB Chain','https://coinlaunch.space/projects/evaa-protocol/vesting/'],
+['OPN','02.11.2026 — 10,36 млн OPN; инвесторы (23%) и команда (19,5%) — 12 месяцев блокировки после TGE 05.03.2026, затем 24 месяца линейно','первая крупная разблокировка инвесторов и команды ожидается около марта 2027 года','https://defillama.com/unlocks/opinion'],
+["AEON", "ежемесячно до июня 2031 года; следующий — 27.12.2026, 8,3 млн AEON (0,8% предложения), сообществу и фонду", "заблокировано около 73%", "https://app.tokenomics.com/tokenomics/aeon/unlocks"],
+["AIO", "ежемесячно до августа 2028 года; 02.12.2026 — 28,7 млн AIO (2,9% предложения): сообщество, фонд, команда, инвесторы", "разлок сегодня; заблокировано около 47%", "https://app.tokenomics.com/tokenomics/olaxbt/unlocks"],
+["UAI", "разлок инвесторов перенесен на 06.11.2026 с согласия инвесторов; команда и советники (15%) — постепенно", "за день до него, 05.11, кастоди получил 47,9 млн UAI с кошельков, наполненных контрактом команды; 06.11 цена выросла на 50%. Связь не подтверждена", "https://www.bittime.com/en/blog/uai-coin-turun-jelang-token-unlock-6-november"],
+["LIGHT", "ежемесячно 27-го числа по 3,61 млн LIGHT — около 8,4% оборота; следующий — 27.12.2026", "в обороте около 10% предложения", "https://www.rootdata.com/projects/detail/Bitlight%20Labs?k=MTA4NzA%3D"],
+["DOS", "ежемесячно до августа 2031 года; следующий — 10.12.2026, 4,58 млн DOS (0,5%); команда и инвесторы — блокировка 12 месяцев до августа 2027 года", "82% предложения лежало в контракте разлоков, которым управляет один мультисиг (по данным Phemex)", "https://app.tokenomics.com/tokenomics/dappos/unlocks"],
+["BANK", "ежемесячно до марта 2030 года; следующий — 16.12.2026, 39,7 млн BANK (1,9%)", "заблокировано около 55%", "https://app.tokenomics.com/tokenomics/lorenzo-protocol/unlocks"],
+["TUT", "график не найден", "мем-токен, в обороте 83% предложения", ""],
+["KGEN", "ежемесячно до октября 2035 года; следующий — 07.12.2026, 4,6 млн KGEN (0,5%)", "заблокировано около 90%", "https://app.tokenomics.com/tokenomics/kgen/unlocks"],
+["BEAT", "ежемесячно до ноября 2029 года; 01.12.2026 — 22,1 млн BEAT (2,2%): сообщество, команда, фонд", "разлок был вчера; заблокировано около 60%", "https://app.tokenomics.com/tokenomics/audiera/unlocks"],
+["BLUAI", "ежемесячно до октября 2029 года; следующий — 21.12.2026, 229,2 млн BLUAI (2,3%)", "заблокировано около 69%", "https://app.tokenomics.com/tokenomics/bluwhale/unlocks"],
+["BTR", "ежемесячно до июля 2031 года; следующий — 27.12.2026, 17,4 млн BTR (1,7%)", "заблокировано около 47%", "https://app.tokenomics.com/tokenomics/bitlayer/unlocks"],
+["APR", "до августа 2029 года; следующий — 23.01.2027, 26,7 млн APR (2,7%): инвесторы и команда", "заблокировано около 54%", "https://app.tokenomics.com/tokenomics/apriori/unlocks"],
+["EDEN", "ежемесячно до февраля 2028 года; 30.11.2026 — 20 млн EDEN (2%): команда, инвесторы, фонд", "разлок был два дня назад; заблокировано около 23%", "https://app.tokenomics.com/tokenomics/openeden/unlocks"],
+["GWEI", "ежемесячно до января 2036 года; следующий — 21.12.2026, 35,5 млн GWEI (0,4%), сообществу", "заблокировано около 79%", "https://app.tokenomics.com/tokenomics/ethgas/unlocks"],
+["FHE", "ежемесячно до апреля 2030 года; следующий — 10.12.2026, 14,8 млн FHE (1,5%)", "заблокировано около 62%", "https://app.tokenomics.com/tokenomics/mind-network/unlocks"],
+["SHELL", "ежемесячно до февраля 2030 года; следующий — 13.12.2026, 16,2 млн SHELL (1,6%), половина — инвесторам", "заблокировано около 50%", "https://app.tokenomics.com/tokenomics/myshell/unlocks"],
+["VELVET", "ежемесячно до июня 2029 года; следующий — 10.12.2026, 19,6 млн VELVET (2%)", "заблокировано около 51%", "https://app.tokenomics.com/tokenomics/velvet-capital/unlocks"],
+["BLESS", "до августа 2032 года; следующий — 23.12.2026, 512,3 млн BLESS (5,1% предложения), 44% — инвесторам", "крупнейший из ближайших разлоков: около 28% текущего оборота", "https://app.tokenomics.com/tokenomics/bless-network/unlocks"],
+["ARX, STAR, NAORIS, XNY, BILL", "график не найден", "не проверено", ""]];
+const PUMPS=[
+['AIN','23.10-01.11.2026',0.036,0.291,-64,'—','$4,47 млн на рынок, $10,9 млн перекладок','еще $4,68 млн на рынок, $8,4 млн перекладок','продавала в рост'],
+['AIN','25.09-06.10.2026',0.0215,0.0477,-25,'$0,59 млн на рынок','$1,36 млн набор, $2,1 млн перекладок','$0,08 млн на рынок','набор на дне после обвала'],
+['JCT','07.10-27.10.2026',0.00159,0.00788,-74,'—','$4,1 млн перекладок','$10,3 млн перекладок (бот → 0xa4856e)','перекладки, продажи не видны'],
+['ARIA','08.10-26.10.2026',0.0314,0.0904,-13,'$0,76 млн набор, $0,66 млн перекладок','—','$1,7 млн набор','набор перед ростом'],
+['ARIA','30.10-19.11.2026',0.0784,0.257,-17,'—','$1,7 млн набор, $5,2 млн перекладок','—','набор во время роста'],
+['EVAA','22.10-04.11.2026',0.511,1.54,-32,'—','$9,0 млн перекладок','$0,8 млн набор, $7,6 млн перекладок','перекладки'],
+['EVAA','11.11-29.11.2026',1.05,7.91,null,'$0,8 млн набор, $9,3 млн перекладок','$1,9 млн на рынок, $21,7 млн перекладок','$27,0 млн набор, $31,1 млн на рынок','крупнейший оборот группы'],
+["AIO", "30.10-09.11.2026", 0.027, 0.0539, -45, "—", "$982 000 набор, $330 000 перекладок", "$55 000 на рынок, $2,45 млн перекладок", "пакет пришел на кастоди во время роста"],
+["UAI", "01.11.2026", 0.157, 0.334, -91, "$4,31 млн перекладок", "—", "$4,50 млн набор, $3,34 млн перекладок", "кастоди получил пакет через 4 дня после пика"],
+["LIGHT", "15.10-25.10.2026", 0.176, 0.33, -25, "$4,93 млн перекладок", "$398 000 перекладок", "$7,95 млн перекладок", "перекладки до и после"],
+["DOS", "15.10-28.10.2026", 0.167, 0.339, -50, "—", "—", "$3,67 млн набор", "кастоди получил пакет через 12 дней после пика"],
+["BEAT", "15.10-29.10.2026", 0.0633, 0.115, -28, "—", "—", "$1,90 млн набор", "кастоди получил пакет через неделю после пика"],
+["APR", "23.10-01.11.2026", 0.0225, 0.0779, -65, "—", "—", "$859 000 набор", "кастоди получил пакет через 8 дней после пика"],
+["NAORIS", "18.11-19.11.2026", 0.0212, 0.0393, -29, "$411 000 набор", "—", "—", "кастоди получил пакет за 9 дней до роста"],
+["XNY", "18.10-23.10.2026", 0.00431, 0.00776, -36, "—", "—", "$363 000 перекладок", "перекладки после пика"],
+["SHELL", "13.11.2026", 0.0186, 0.0506, -43, "$94 000 перекладок", "—", "$126 000 набор, $60 000 на рынок, $191 000 перекладок", "набор после пика"],
+["VELVET", "29.09-03.10.2026", 0.0531, 0.0957, -40, "—", "$1,16 млн перекладок", "$103 000 перекладок", "перекладки во время роста"],
+["VELVET", "14.11-27.11.2026", 0.0442, 0.116, -23, "$166 000 на рынок, $1,38 млн перекладок", "$109 000 перекладок", "$96 000 набор, $64 000 перекладок", "перекладки перед ростом"],
+["BLESS", "18.10-29.10.2026", 0.0069, 0.0146, -16, "—", "$229 000 перекладок", "$220 000 набор, $664 000 перекладок", "перекладки"],
+["BLESS", "08.11-21.11.2026", 0.00733, 0.0219, -28, "$220 000 набор, $541 000 перекладок", "$659 000 перекладок", "$57 000 набор, $866 000 на рынок, $1,05 млн перекладок", "набор перед ростом, вывод после пика"],
+['ARIA','19.03-11.04.2026',0.189,0.753,-92,'—','—','—','группы еще не было'],
+['EVAA','28.06-08.07.2026',0.699,2.77,-75,'—','—','—','группы еще не было'],
+['JCT','27.05-13.06.2026',0.00315,0.0069,-51,'—','—','—','группы еще не было'],
+['AIN','01.09-15.09.2026',0.0673,0.172,-88,'—','—','$0,59 млн на рынок','обвал после продажи 0xFaef39'],
+["DOS", "12.10.2026", 0.146, 0.854, -77, "—", "—", "—", "группы еще не было"],
+["ARX", "13.09-27.09.2026", 0.146, 0.307, -24, "—", "—", "—", "группы еще не было"]];
+const FUTS=[['AIN','$70,3 млн (03.11, пик цены) → $9,7 млн','+9,1%','0,47 → 1,38','1,73 → 1,04','после пика открытые позиции сократились в 7 раз'],['JCT','пик $50,8 млн (09.11) → $10,9 млн','+8,4%, максимум 0,53% за 4 часа','1,36 → 2,01','1,65 → 1,94','толпа в лонгах и платит высокий фандинг'],['EVAA','$14,5 млн → пик $202,6 млн (02.12, 12:10 UTC) → $142,5 млн','+7,9%','1,06 → 0,33','1,39 → 1,89','большинство счетов в шорте, топ-трейдеры в лонге: условия для шорт-сквиза'],['ARIA','$14,8 млн → $22,8 млн, пик $38,2 млн (29.11)','+5,7%','1,12 → 0,90','1,74 → 2,16','топ-трейдеры наращивают лонг'],['B2','$6,4 млн → $5,2 млн','+4,0%','2,44 → 2,41','2,52 → 1,91','спокойно'],['OPEN','$4,3 млн → $3,5 млн','+1,8%','1,16 → 1,02','3,66 → 3,28','спокойно'],['OPN','$2,9 млн → $2,4 млн','+1,5%','2,25 → 3,25','4,76 → 4,67','спокойно, 24 отрицательных выплаты'],['UAI','$4,4 млн → пик $8 млн (11.11) → $4,2 млн','+2,4%, максимум 0,10%','2,02 → 2,88','1,13 → 1,67','после обвала на 82% счета и топ-трейдеры набирают лонг'],['LIGHT','$6,1 млн → $7,4 млн','+4,3%','3,69 → 2,93','1,46 → 1,58','открытый интерес на Binance — 66% капитализации'],['AIO','$2,4 млн, пик $4,7 млн (09.11)','+2,7%','3,67 → 4,45','0,90 → 1,05','почти все счета в лонге'],['DOS','$3,5 млн → $2,2 млн','+0,3%, 45 отрицательных выплат','1,64 → 0,86','1,49 → 1,42','толпа перешла в шорт после падения на 65%'],['BANK','$5,2 млн → $2,8 млн','+1,8%','1,49 → 1,67','2,79 → 1,94','топ-трейдеры сокращают лонг'],['TUT','$3,4 млн → $2,4 млн','+1,5%','2,07 → 2,42','6,33 → 4,02','спокойно'],['AEON','перпа на Binance нет; Bybit, Bitget и Aster — около $0,7 млн','на Aster 0,13% за выплату','—','—','мало ликвидности'],['KGEN','$2,8 млн → $4,1 млн','+3,1%','2,39 → 2,26','0,89 → 0,97','толпа в лонге, топ-трейдеры нет'],['BEAT','$8,4 млн → $3,6 млн','+3,5%','2,99 → 2,40','1,54 → 1,38','интерес уходит'],['BLUAI','$5,3 млн → $5,5 млн, +58% за 7 дней','+3,1%','5,42 → 2,93','1,56 → 1,56','интерес растет'],['BTR','$5,9 млн → $6,2 млн, +36% за 7 дней','+5,7%','2,66 → 2,05','2,16 → 1,97','рост уже идет'],['APR','$11,5 млн → $5 млн','+4,1%','1,89 → 2,92','1,73 → 2,09','после обвала толпа в лонге'],['EDEN','$2,4 млн → $1,7 млн','+1,6%','1,38 → 1,88','1,74 → 2,33','спокойно'],['ARX','$9,1 млн → $7,6 млн','+3,8%','1,24 → 1,32','1,14 → 1,02','спокойно'],['GWEI','$5,1 млн → $2 млн','+2,3%','1,89 → 1,19','1,34 → 1,18','интерес уходит'],['STAR','$4,7 млн → $3,3 млн','+5,5%, 14 отрицательных выплат','4,85 → 6,77','1,54 → 1,46','почти все счета в лонге'],['NAORIS','$4,6 млн → $4,9 млн, пик $7,2 млн','+2,9%','3,17 → 2,45','1,93 → 1,63','спокойно'],['XNY','$3,5 млн → $2,7 млн','+4,2%','4,62 → 4,17','1,34 → 1,33','толпа в лонге'],['BILL','$2,5 млн → $2,6 млн, +32% за 7 дней','+2,6%','3,42 → 4,03','1,26 → 1,65','толпа в лонге'],['FHE','$2,5 млн → $2,8 млн','+3,5%','4,46 → 5,15','1,44 → 1,35','толпа в лонге'],['SHELL','$1,7 млн → $4,4 млн, пик $7,8 млн','+1,3%, 21 отрицательная выплата','2,51 → 1,02','1,85 → 2,50','толпа ушла из лонга, топ-трейдеры в лонге'],['VELVET','$2,6 млн → $7,1 млн, пик $10 млн','+4,3%','3,81 → 1,67','1,39 → 1,61','+80% за 30 дней'],['BLESS','$5,5 млн → $10,4 млн, пик $22,1 млн','+3,2%','1,77 → 1,74','1,31 → 1,36','+78% за 30 дней, интерес −39% за 7 дней']];
+const TLX=['В мелких токенах порядок обратный: в UAI, DOS, BEAT и APR сначала прошел памп, и только через 4-12 дней после пика кастоди получил пакет токенов. К пампу в этих токенах группа, судя по переводам, отношения не имела, а токены получила уже на падении. В UAI поступление совпало с разлоком инвесторов 06.11.2026.','Еще 16 токенов (KGEN, BEAT, BTR, APR, EDEN, ARX, GWEI, STAR, NAORIS, BILL, BLESS и другие) группа получила тем же способом: 05-09.11.2026 пакеты пришли на кастоди с отдельных адресов и с тех пор лежат без движения. Активно группа торгует из них только BLESS, BLUAI, SHELL, VELVET и FHE.','Мелкие токены (AEON, AIO, UAI, LIGHT, DOS, BANK, TUT) группа начала вести тогда же: первые переводы бота и хранилищ — 01-02.10.2026, в BANK отдельный перевод газа еще в июле. 05-09.11.2026 кастоди получил крупные пакеты пяти из них с кошельков, связанных с командами, после чего UAI и DOS упали на 70-80%, а сама группа продолжала добирать.','Группа появилась в этих токенах в сентябре-октябре 2026 года: бот создан около 30.09.2026. Весенние и летние пампы ARIA, EVAA, JCT и AIN (рост в 2-4 раза и падение на 50-92%) прошли без нее, значит, такие движения в этих токенах устраивали и другие участники.','С осени все крупные движения AIN, JCT, ARIA и EVAA сопровождаются активностью группы: перекладки между ботом и хранилищами на $4-22 млн в недели роста. В AIN группа вывела на рынок около $9 млн в рост и после пика, после чего цена упала на 64%, а открытый интерес — в 7 раз.','Строгой закономерности «набор, затем рост» по дням не видно: выборка маленькая (от 1 до 9 дней на токен), а история бота обрезана примерно 800 последними переводами. Группа скорее сопровождает рост и продает в него, чем заранее набирает.','EVAA остается самым рискованным: 02.12 он дошел до $19,90 и за четыре часа откатился до $15,01 (−25%). Открытый интерес снизился с $326 млн до $233 млн при капитализации $99 млн. Остаток EVAA у группы за день уменьшился с 995 640 до 841 778 (около $2,3 млн), большинство счетов по-прежнему в шорте.','Платежей в USDT или USDC от 0x4ff0a5, 0x8047a4 и 0xf584f8 группе не найдено, но история стейблкоинов бота доступна только за последние сутки (500 переводов в день). Внебиржевые сделки этим не подтверждены и не опровергнуты.','Деньги группы: кошелек комиссий отправил контракту C739Cb (он же давал газ кастоди) около $500 млн USDT и еще около $174 млн на 0xce434b; хранилища и бот гоняют между собой сотни миллионов USDC и USDT.'];
+const EXCL=[
+['Нет перпов','BAY, WAI, TCOM, CYC, FOREST, BEE, RHEA, SENTIS, X, NES, ESIM, Froggie, EGL1, AOP, UMXM, UP, ARTX, SWARM','—','фьючерсов нет ни на Binance, ни на Bybit, ни на Bitget'],
+['Нет перпа на Binance Futures','PUFFER, KII, DNA','—','перпы только на Bybit или Aster'],
+['Появились поздно, перпов нет','GAEB, SHARE, DDD','—','пришли в кастоди только в конце ноября'],
+['Не проверялись','Q, DGAI, BR','больше $20 млн','маркет-мейкер их набирает, перпы и доля не сверялись'],
+['Маркет-мейкер раздает','KITE, RIVER, CYS, IDOL, COLLECT, STBL, ASTER и другие','разная','в момент отбора маркет-мейкер выводил их, а не набирал']];
+function excl(){document.getElementById('excl').innerHTML='<thead><tr><th>Причина</th><th>Токен</th><th class="n">Капитализация</th><th>Комментарий</th></tr></thead><tbody>'+EXCL.map(r=>`<tr><td class="note" style="font-family:Inter">${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td class="n">${esc(r[2])}</td><td class="note" style="font-family:Inter">${esc(r[3])}</td></tr>`).join('')+'</tbody>'}
+function timeline(){
+document.getElementById('pumps').innerHTML='<thead><tr><th>Токен</th><th>Рост</th><th class="n">Цена</th><th class="n">x</th><th class="n">Через 21 день</th><th>За 14 дней до</th><th>Во время роста</th><th>14 дней после пика</th><th>Вывод</th></tr></thead><tbody>'+PUMPS.map(r=>`<tr><td><b>${r[0]}</b></td><td class="note">${r[1]}</td><td class="n">${price(r[2])} → ${price(r[3])}</td><td class="n">${(r[3]/r[2]).toFixed(1).replace('.',',')}</td><td class="n">${r[4]==null?'еще идет':r[4]+'%'}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${r[8]==='группы еще не было'?'<span class="tag">'+esc(r[8])+'</span>':'<span class="tag group">'+esc(r[8])+'</span>'}</td></tr>`).join('')+'</tbody>';
+document.getElementById('futs').innerHTML='<thead><tr><th>Токен</th><th>Открытый интерес</th><th>Фандинг за 60 дней</th><th>Лонг/шорт, счета</th><th>Лонг/шорт, топ-трейдеры</th><th>Что видно</th></tr></thead><tbody>'+FUTS.map(r=>`<tr><td><b>${r[0]}</b></td>${r.slice(1).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+document.getElementById('tlx').innerHTML=TLX.map(t=>`<p>${esc(t)}</p>`).join('');
+}
+function unlocks(){document.getElementById('unl').innerHTML='<thead><tr><th>Токен</th><th>График</th><th>Что важно</th><th>Источник</th></tr></thead><tbody>'+UNL.map(u=>`<tr><td><b>${esc(u[0])}</b></td><td>${esc(u[1])}</td><td class="note" style="font-family:Inter">${esc(u[2])}</td><td>${u[3]?`<a href="${esc(u[3])}" target="_blank" rel="noopener" class="note">${esc(new URL(u[3]).hostname)}</a>`:''}</td></tr>`).join('')+'</tbody>'}
+const GW=[['Хранилище 2','0xaDFffc',101.8,165.4,'BTCB $50,1 млн, USDC $14,1 млн / XAUt $34,2 млн, BGBTC $31,5 млн, LINK $17,2 млн'],['Кошелек группы 0xa4856e','0xa4856e',78.9,null,'BTCB $40,7 млн, ETH $34,7 млн, JCT $3,6 млн'],['Кастоди','0x543714',35.5,0.6,'EVAA $9,4 млн, STBL $3,4 млн, COLLECT $2,5 млн, TAKE $1,9 млн, B2 $1,8 млн, OPEN $1,8 млн'],['Бот','0xED9Ab5',12.0,67.4,'BNB $5,1 млн, EVAA $5,3 млн / USDC $20 млн, USDT $13,7 млн, NES $5,1 млн, BWB $4,9 млн'],['Хранилище 1','0x4cAd1e',3.5,28.5,'ONE $0,9 млн, BANK $0,4 млн / USD1 $1,8 млн, SPACE $1,7 млн, BGBTC $1,6 млн'],['Оператор','0xB5893a',0.8,null,'TAKE $0,2 млн, AIA $0,2 млн, BAY $0,2 млн']];
+const GB=[['BTCB',90.7],['EVAA',14.7],['USDC',14.1],['COLLECT',7.2],['ASTER',5.5],['BR',5.5],['B2',4.8],['JCT',4.7],['STBL',3.4],['BabyDoge',3.4],['MYX',3.1],['U',2.7],['LAB',2.4],['TAKE',2.1],['OPEN',1.8],['Q',1.6],['CAKE',1.6],['AOP',1.5],['CYS',1.4],['KGEN',1.4],['SHIB',1.3],['RAVE',1.3],['DEBIT',1.2],['BULLA',1.1],['ETC',1.0],['BTR',0.9],['ONE',0.9],['SKYAI',0.8],['EDEN',0.6],['BAY',0.5]];
+const GE=[['XAUt (хранилище 2)',34.2],['BGBTC (хранилище 2)',31.5],['USDC (бот)',20.0],['LINK (хранилище 2)',17.2],['USDT (бот)',13.7],['ONDO (хранилище 2)',11.7],['UNI (хранилище 2)',9.7],['PEPE (хранилище 2)',7.6],['PAXG (хранилище 2)',6.8],['NES (бот)',5.1],['AAVE (хранилище 2)',5.0],['BWB (бот)',4.9],['XAUt (бот)',3.9],['NAORIS (хранилище 2)',2.9],['QNT (хранилище 2)',2.8],['USDe (хранилище 2)',2.8],['LIT (хранилище 2)',2.2],['WLD (хранилище 2)',2.2],['APE (хранилище 2)',2.1],['USD1 (хранилище 1)',1.8],['SPACE (хранилище 1)',1.7],['OPEN (хранилище 1)',0.15]];
+const ROLE={'Хранилище 2':'складывает накопленное ботом','Кошелек группы 0xa4856e':'крупный кошелек, получал JCT от бота','Кастоди':'держит пакеты, почти не двигается','Бот':'торгует, 2,88 млн транзакций','Хранилище 1':'складывает накопленное ботом','Оператор':'служебные переводы'};
+function groupView(){
+document.getElementById('gw').innerHTML='<thead><tr><th>Адрес</th><th class="n">BNB Chain</th><th class="n">Ethereum</th><th>Крупнейшее</th></tr></thead><tbody>'+GW.map(g=>`<tr><td><b>${esc(g[0])}</b><div class="note addr">${esc(g[1])}</div><div class="note" style="font-family:Inter">${esc(ROLE[g[0]]||'')}</div></td><td class="n">${g[2]!=null?usd(g[2]*1e6):'—'}</td><td class="n">${g[3]!=null?usd(g[3]*1e6):'не проверялся'}</td><td class="note" style="font-family:Inter">${esc(g[4])}</td></tr>`).join('')+`<tr><td><b>Итого</b></td><td class="n">${usd(GW.reduce((a,g)=>a+(g[2]||0),0)*1e6)}</td><td class="n">${usd(GW.reduce((a,g)=>a+(g[3]||0),0)*1e6)}</td><td></td></tr></tbody>`;
+const mx=Math.max(...GB.map(x=>x[1]));const row=(x,m)=>`<tr><td>${esc(x[0])}</td><td style="width:50%"><div class="meter"><i style="width:${x[1]/m*100}%;background:${['B2','JCT','OPEN','EVAA'].includes(x[0])?'var(--coral)':'#666'}"></i></div></td><td class="n">${usd(x[1]*1e6)}</td></tr>`;
+document.getElementById('gb').innerHTML='<tbody>'+GB.map(x=>row(x,mx)).join('')+'</tbody>';
+const me=Math.max(...GE.map(x=>x[1]));document.getElementById('ge').innerHTML='<tbody>'+GE.map(x=>row(x,me)).join('')+'</tbody>';
+}
+function supply(){
+const T=D.tokens;const C=[['group','var(--coral)'],['team','var(--team)'],['cex','var(--cex)'],['alpha','#f0b90b'],['dex','var(--dex)'],['other','var(--other)'],['outside','var(--out)']];
+const pc=(v,b)=>b?fmt(v/b*100,1).replace('.',',')+'%':'—';
+document.getElementById('sup').innerHTML='<thead><tr><th>Токен</th><th class="n">Макс.</th><th class="n">В обороте</th><th class="n">Не в обороте</th><th class="n">В BNB Chain</th><th>Распределение в BNB Chain</th><th class="n">Группа</th><th class="n">Команда</th><th class="n">Биржи</th><th class="n">Alpha</th><th class="n">Пулы</th><th class="n">Прочие</th><th class="n">Холдеров</th></tr></thead><tbody>'+TK.map(t=>{const m=T[t],s=m.supply,b=m.bsc,p=m.price;const cell=k=>`<td class="n">${pc(s[k]||0,b)}<div class="note">${usd((s[k]||0)*p)}</div></td>`;
+return `<tr><td><b>${t}</b></td><td class="n">${amt(m.max)}</td><td class="n">${amt(m.circ)}<div class="note">${pc(m.circ,m.max)}</div></td><td class="n">${amt(Math.max(0,m.max-m.circ))}<div class="note">${pc(Math.max(0,m.max-m.circ),m.max)}</div></td><td class="n">${amt(b)}<div class="note">${pc(b,m.max)} от макс.</div></td><td><div class="bar" style="height:10px">${C.map(([k,c])=>`<i title="${k}" style="width:${(s[k]||0)/b*100}%;background:${c}"></i>`).join('')}</div></td>${cell('group')}${cell('team')}${cell('cex')}${cell('alpha')}${cell('dex')}<td class="n">${pc((s.other||0)+(s.outside||0),b)}<div class="note">${usd(((s.other||0)+(s.outside||0))*p)}</div></td><td class="n">${fmt(m.holdersN)}</td></tr>`}).join('')+'</tbody>';
+}
+const oiOf=m=>Object.values(m.oi).reduce((a,b)=>a+b,0);
+const gpc=m=>Math.min(100,(m.supply.group||0)/m.circ*100);
+const pcs=v=>fmt(v,v<10?1:0).replace('.',',')+'%';
+function overview(){
+const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0);
+const totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);
+document.getElementById('kpis').innerHTML=[[fmt(Object.keys(D.wallets).length),'кошельков в топ-200'],[fmt(TK.reduce((s,t)=>s+T[t].nTx,0)),'переводов'],[usd(gUsd),'у группы в этих токенах'],[usd(totOI),'открытый интерес']].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+renderMkt();
+document.getElementById('mkt').onclick=e=>{const h=e.target.closest('th[data-k]');if(h){const k=h.dataset.k;srt=srt.k===k?{k,d:-srt.d}:{k,d:k==='t'?1:-1};renderMkt();return}const r=e.target.closest('tr[data-t]');if(r)tokenCard(r.dataset.t,true)};
+tokenCard('UAI');
+}
+function renderMkt(){
+const T=D.tokens;const val={t:t=>t,price:t=>T[t].price,mcap:t=>T[t].mcap,oi:t=>oiOf(T[t]),oir:t=>oiOf(T[t])/T[t].mcap,g:t=>gpc(T[t]),gu:t=>(T[t].supply.group||0)*T[t].price};
+const L=[...TK].sort((a,b)=>{const x=val[srt.k](a),y=val[srt.k](b);return (x>y?1:x<y?-1:0)*srt.d});
+const H=[['t','Токен'],['price','Цена'],['mcap','Капитализация'],['oi','OI'],['oir','OI / капа'],['g','Группа, % оборота'],['gu','Группа, $'],[null,'Холдеры']];
+document.getElementById('mkt').innerHTML='<thead><tr>'+H.map(([k,n],i)=>`<th ${k?`data-k="${k}" class="s ${i>0&&i<7?'n':''} ${srt.k===k?'on':''}"`:''}>${n}${srt.k===k?(srt.d>0?' ↑':' ↓'):''}</th>`).join('')+'</tr></thead><tbody>'+L.map(t=>{const m=T[t],oi=oiOf(m),r=oi/m.mcap,g=gpc(m),c=m.cats;
+return `<tr class="click ${t===tok?'sel':''}" data-t="${t}"><td><b>${t}</b></td><td class="n">${price(m.price)}</td><td class="n">${usd(m.mcap)}</td><td class="n">${usd(oi)}</td><td class="n" style="${r>0.9?'color:var(--coral)':''}">${pcs(r*100)}</td><td class="n"><div class="meter ${g>=30?'hot':''}" style="min-width:60px;margin:6px 0 4px"><i style="width:${g}%"></i></div>${pcs(g)}</td><td class="n">${usd((m.supply.group||0)*m.price)}</td><td><div class="bar" style="min-width:90px;margin-top:6px">${['group','team','cex','dex','other'].map(k=>`<i style="width:${c[k]||0}%;background:${col(k)}"></i>`).join('')}</div></td></tr>`}).join('')+'</tbody>';
+}
+function tokenCard(t,scroll){
+tok=t;document.querySelectorAll('.chips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));renderMkt();renderWallets();
+const m=D.tokens[t],s=m.supply,b=m.bsc,oi=oiOf(m),u=UNL.find(x=>x[0]===t),f=FUTS.find(x=>x[0]===t);
+const C=[['group','var(--coral)','группа'],['team','var(--team)','команда'],['cex','var(--cex)','биржи'],['alpha','#f0b90b','Alpha'],['dex','var(--dex)','пулы'],['other','var(--other)','прочие'],['outside','var(--out)','вне топ-200']];
+const pats=PAT.filter(p=>p.tok==='все'||p.tok.split(/,\s*/).includes(t));
+const el=document.getElementById('side0');
+el.innerHTML=`<div class="card tc"><h3>${t}</h3><p class="sub">${esc(m.name)} · <a class="addr" href="https://bscscan.com/token/${esc(m.ca)}" target="_blank" rel="noopener">${sh(m.ca)}</a></p>
+<div class="row"><div><b>${price(m.price)}</b><span>цена</span></div><div><b>${usd(m.mcap)}</b><span>капитализация</span></div><div><b>${usd(m.fdv)}</b><span>FDV</span></div><div><b>${usd(m.vol)}</b><span>объем 24 ч</span></div><div><b>${usd(oi)}</b><span>OI, ${pcs(oi/m.mcap*100)} капы</span></div><div><b>${String(m.fund).replace('.',',')}%</b><span>фандинг</span></div></div>
+${spark(t)}
+${(()=>{const r=NOW.find(x=>x[0]===t);if(!r)return'';const n=r[1].reduce((a,b)=>a+b,0);return `<h4>Сейчас</h4>${kv('признаков роста',`<span style="${n>=6&&!r[4]?'color:var(--team)':''}">${n} из 10${r[4]?' · стоп':''}</span>`)}<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[2])}</p>`+`<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[3])}</p>`})()}<h4>Группа</h4>${kv('держит',amt(s.group||0)+' '+t+' · '+usd((s.group||0)*m.price))}${kv('доля оборота',pcs(gpc(m)))}${m.g0!=null&&Math.abs(s.group-m.g0)*m.price>=1000?kv('с момента снимка',(s.group>m.g0?'+':'−')+amt(Math.abs(s.group-m.g0))+' '+t+' · '+usd(Math.abs(s.group-m.g0)*m.price)):''}${kv('доля в BNB Chain',pcs((s.group||0)/b*100))}
+<h4>Предложение в BNB Chain</h4><div class="bar" style="height:10px;margin-bottom:8px">${C.map(([k,c])=>`<i style="width:${(s[k]||0)/b*100}%;background:${c}"></i>`).join('')}</div>
+${C.filter(([k])=>(s[k]||0)/b>0.005).map(([k,c,n])=>kv(`<i class="dot" style="background:${c}"></i>${n}`,pcs((s[k]||0)/b*100))).join('')}
+${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${kv('холдеров',fmt(m.holdersN))}
+${f?`<h4>Фьючерсы</h4>${kv('OI',esc(f[1]))}${kv('фандинг 60 д',esc(f[2]))}${kv('лонг/шорт, счета',esc(f[3]))}${kv('лонг/шорт, топ',esc(f[4]))}<p class="note" style="margin:8px 0 0">${esc(f[5])}</p>`:''}
+${u?`<h4>Разлоки</h4><p style="margin:0;font-size:13px">${esc(u[1])}</p><p class="note" style="margin:6px 0 0">${esc(u[2])} · <a href="${esc(u[3])}" target="_blank" rel="noopener">источник</a></p>`:''}
+${pats.length?`<h4>Паттерны</h4>${pats.map(p=>`<div class="kv"><button class="lnk" data-p="${PAT.indexOf(p)}" style="text-align:left">${esc(p.t)}</button></div>`).join('')}`:''}
+<div class="btns"><a class="btn" href="#graph">граф связей</a><a class="btn" href="#wallets">холдеры</a></div></div>`;
+el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{go('signals');setTimeout(()=>{const d=document.querySelectorAll('#pats details')[+x.dataset.p];d.open=true;d.scrollIntoView({block:'start'})},50)});
+setHash();if(scroll&&innerWidth<900)el.scrollIntoView({behavior:'smooth'});
+}
+function walletCard(a,el,silent){
+if(!silent){curW=a;setHash()}
+const w=D.wallets[a];el=el||document.getElementById(view==='graph'?'side1':'side2');
+if(!w){el.innerHTML=`<div class="card"><h3>${esc(sh(a))}</h3><p class="sub addr">${esc(a)}</p><p>Адрес не входит в топ-200 ни одного из 30 токенов.</p><a href="https://bscscan.com/address/${esc(a)}" target="_blank" rel="noopener">Открыть в BscScan</a></div>`;return}
+const p=w.p;const cl=D.clusters.filter(c=>c.members.includes(a)||c.hub===a);
+const toks=Object.entries(w.toks);
+el.innerHTML=`<div class="card"><h3>${esc(w.g||w.l||sh(a))}</h3><p class="sub addr">${esc(a)}</p>
+${toks.map(([t])=>`<span class="tag ${catOf(w,t)==='group'||catOf(w,t)==='linked'?'group':catOf(w,t)==='team'?'team':''}">${t}: ${CATN[catOf(w,t)]}</span>`).join('')}
+<dl><dt>Газ от</dt><dd>${esc(p.fund||'—')}</dd><dt>Создатель</dt><dd class="addr">${esc(p.ca||'—')}</dd><dt>Тип</dt><dd>${p.isC?'контракт / смарт-кошелек':'обычный кошелек'}</dd><dt>Транзакций</dt><dd>${fmt(p.ntx)}</dd><dt>Первая активность</dt><dd>${esc(String(p.first||'—').replace(/(\d+) days? ago/,'$1 дн. назад').replace(/(\d+) hrs? ago/,'$1 ч назад').replace(/(\d+) mins? ago/,'$1 мин назад'))}</dd></dl>
+<div class="scroll"><table><thead><tr><th>Токен</th><th class="n">№</th><th class="n">Баланс</th><th class="n">$</th><th class="n">Переводов</th></tr></thead><tbody>${toks.map(([t,r])=>`<tr><td>${t}</td><td class="n">${r.r}</td><td class="n">${amt(r.amt)}</td><td class="n">${usd(r.usd)}</td><td class="n">${r.ntxTok}${r.full200?'+':''}</td></tr>`).join('')}</tbody></table></div>
+${toks.map(([t,r])=>{const gf=Object.entries(r.gf||{});return (gf.length?`<p style="margin:16px 0 6px"><b>${t}: обмен с группой</b></p>${gf.map(([g,v])=>`<div class="note">${esc(g)}: получил ${amt(v.inn)}, отправил ${amt(v.out)} · ${esc(v.first.slice(0,10))} — ${esc(v.last.slice(0,10))}</div>`).join('')}`:'')+(r.cp&&r.cp.length?`<p style="margin:16px 0 6px"><b>${t}: главные контрагенты</b></p>${r.cp.slice(0,5).map(c=>`<div class="note"><button class="lnk" data-a="${esc(c[0])}">${esc(c[4]||c[3]||sh(c[0]))}</button> · ${c[1]} перев. · ${amt(c[2])}</div>`).join('')}`:'')}).join('')}
+${cl.length?`<p style="margin:16px 0 6px"><b>Кластеры</b></p>${cl.map(c=>`<div class="note"><span class="tag ${c.strength}">${c.strength==='strong'?'сильный':c.strength==='medium'?'средний':'слабый'}</span>${esc(c.label)}</div>`).join('')}`:''}
+${toks.map(([t,r])=>r.recent&&r.recent.length?`<details style="margin-top:12px"><summary>${t}: последние переводы</summary><div class="scroll"><table><tbody>${r.recent.map(x=>`<tr><td class="note">${esc(x[0].slice(0,10))}</td><td>${x[2]===a?'←':'→'} <button class="lnk" data-a="${esc(x[2]===a?x[1]:x[2])}">${esc(nameOf(x[2]===a?x[1]:x[2]))}</button></td><td class="n">${amt(x[3])}</td></tr>`).join('')}</tbody></table></div></details>`:'').join('')}
+<p style="margin-top:12px"><a href="https://bscscan.com/address/${esc(a)}" target="_blank" rel="noopener">Открыть в BscScan</a></p></div>`;
+el.querySelectorAll('.lnk').forEach(b=>b.onclick=()=>walletCard(b.dataset.a,el));
+}
+function nameOf(a){if(!a)return'—';if(D.groupAddr[a])return D.groupAddr[a];if(D.extra[a])return D.extra[a];const w=D.wallets[a];return w&&(w.g||w.l)?w.g||w.l:sh(a)}
+function renderWallets(){
+const q=document.getElementById('q').value.trim().toLowerCase(),fc=document.getElementById('fc').value;
+let rows=Object.values(D.wallets).filter(w=>w.toks[tok]||fc==='multi');
+if(fc==='multi')rows=Object.values(D.wallets).filter(w=>Object.keys(w.toks).length>=2);
+else if(fc)rows=rows.filter(w=>catOf(w,tok)===fc||(fc==='group'&&catOf(w,tok)==='linked'));
+if(q)rows=Object.values(D.wallets).filter(w=>w.a.includes(q)||(w.l||'').toLowerCase().includes(q)||(w.g||'').toLowerCase().includes(q));
+rows.sort((a,b)=>fc==='multi'||q?(q&&(!!b.toks[tok]-!!a.toks[tok]))||Object.keys(b.toks).length-Object.keys(a.toks).length||(a.toks[tok]?.r||999)-(b.toks[tok]?.r||999):(a.toks[tok]?.r||999)-(b.toks[tok]?.r||999));
+WROWS=rows;
+const lim=rows.slice(0,300);
+document.getElementById('wt').innerHTML=`<thead><tr><th class="n">№</th><th>Кошелек</th><th>Категория</th><th class="n">${tok}</th><th class="n">Доля</th><th>Токены</th><th class="n">Газ от</th></tr></thead><tbody>`+lim.map(w=>{const r=w.toks[tok];const c=catOf(w,tok);return `<tr class="click" data-a="${esc(w.a)}"><td class="n">${r?r.r:'—'}</td><td><b>${esc(w.g||w.l||sh(w.a))}</b><div class="note addr">${esc(sh(w.a))}</div></td><td><span class="tag ${c==='group'||c==='linked'?'group':c==='team'?'team':''}">${CATN[c]}</span></td><td class="n">${r?amt(r.amt):'—'}</td><td class="n">${r?fmt(r.pct,2).replace('.',',')+'%':'—'}</td><td>${Object.keys(w.toks).join(', ')}</td><td class="n note">${esc((w.p.fund||'').slice(0,22))}</td></tr>`}).join('')+'</tbody>';
+document.getElementById('wnote').textContent=(q?'Поиск по всем 30 токенам. ':'')+(rows.length>300?`Показаны 300 из ${rows.length}. Уточните поиск.`:`${rows.length} кошельков.`);
+}
+document.getElementById('wt').onclick=e=>{const r=e.target.closest('tr[data-a]');if(r)walletCard(r.dataset.a,document.getElementById('side2'))};
+document.getElementById('q').oninput=renderWallets;document.getElementById('fc').onchange=renderWallets;
+function renderClusters(){
+const s=document.getElementById('cs').value;const L={group:'Группа',funder:'Общий источник газа',creator:'Общий создатель',bot:'Получатели от бота',distributor:'Раздатчик'};
+const cs=D.clusters.filter(c=>!s||c.strength===s);
+document.getElementById('cls').innerHTML=cs.map((c,i)=>`<div class="cl"><span class="tag ${c.strength}">${c.strength==='strong'?'сильный':c.strength==='medium'?'средний':'слабый'}</span><span class="tag">${L[c.kind]||c.kind}</span><h3>${esc(c.label)}</h3><p class="note" style="margin:4px 0">${esc(c.note)} · ${c.members.length} кошельков</p><div class="note">${Object.entries(c.toks).map(([t,v])=>`${t}: ${amt(v)}`).join(' · ')}</div><div class="mem">${c.hub?`<button data-a="${esc(c.hub)}">раздатчик ${esc(sh(c.hub))}</button>`:''}${c.members.slice(0,40).map(m=>`<button data-a="${esc(m)}">${esc(nameOf(m))}</button>`).join('')}${c.members.length>40?`<span class="note">и еще ${c.members.length-40}</span>`:''}</div></div>`).join('');
+}
+document.getElementById('cls').onclick=e=>{const b=e.target.closest('button[data-a]');if(b)walletCard(b.dataset.a,document.getElementById('side1'))};
+document.getElementById('cs').onchange=renderClusters;
+const NOW=[["JCT", [1, 1, 1, 1, 1, 1, 1, 1, 0, 1], "−93% от максимума за 90 дней; группа набрала нетто $124 000 за 14 дней; перекладки $541 000; у группы 29% оборота; открытый интерес 100% капитализации; открытый интерес +17% за 7 дней; недавний разлок", "—", 0], ["UAI", [1, 1, 1, 1, 1, 1, 1, 0, 0, 1], "−97% от максимума за 90 дней; группа набрала нетто $48 000 за 14 дней; перекладки $386 000; у группы 42% оборота; открытый интерес 93% капитализации; на кастоди пришло $1,4 млн", "толпа в лонге (2,88)", 0], ["LIGHT", [0, 1, 0, 1, 1, 1, 1, 1, 0, 1], "перекладки $287 000; у группы 82% оборота; открытый интерес 81% капитализации; открытый интерес +40% за 7 дней; на кастоди пришло $995 000", "толпа в лонге (2,93)", 0], ["OPN", [1, 1, 1, 0, 0, 1, 1, 0, 1, 0], "−52% от максимума за 90 дней; группа набрала нетто $38 000 за 14 дней; открытый интерес 53% капитализации; топ-трейдеры длиннее толпы (4,67 против 3,25)", "—", 0], ["AIN", [1, 1, 0, 0, 1, 1, 1, 0, 0, 0], "−71% от максимума за 90 дней; у группы 18% оборота; открытый интерес 57% капитализации", "группа почти не торгует: меньше $1 000 за 14 дней", 0], ["AIO", [0, 1, 0, 0, 1, 1, 1, 0, 0, 1], "у группы 37% оборота; открытый интерес 53% капитализации; на кастоди пришло $787 000", "группа выводит нетто $39 000; толпа в лонге (4,45)", 0], ["TUT", [1, 1, 1, 0, 0, 0, 1, 0, 1, 0], "−59% от максимума за 90 дней; группа набрала нетто $26 000 за 14 дней; открытый интерес 58% капитализации; топ-трейдеры длиннее толпы (4,02 против 2,42)", "—", 0], ["DOS", [1, 0, 0, 0, 0, 1, 0, 0, 1, 1], "−92% от максимума за 90 дней; толпа в шорте (0,86); на кастоди пришло $1,4 млн", "падение продолжается: −14% за 7 дней; группа не торгует с 09.11", 0], ["BLUAI", [0, 0, 0, 0, 1, 1, 1, 1, 0, 0], "у группы 34% оборота; открытый интерес 73% капитализации; открытый интерес +58% за 7 дней", "рост уже идет: +21% за 7 дней; группа выводит нетто $60 000; толпа в лонге (2,93)", 0], ["BTR", [0, 1, 0, 0, 0, 0, 1, 1, 0, 1], "открытый интерес 67% капитализации; открытый интерес +36% за 7 дней; на кастоди пришло $673 000", "группа не торгует с 09.11", 0], ["APR", [1, 1, 0, 0, 0, 0, 1, 0, 0, 1], "−88% от максимума за 90 дней; открытый интерес 68% капитализации; на кастоди пришло $757 000", "группа не торгует с 09.11; толпа в лонге (2,92)", 0], ["GWEI", [1, 1, 0, 0, 0, 1, 0, 0, 0, 1], "−66% от максимума за 90 дней; на кастоди пришло $461 000", "группа не торгует с 09.11", 0], ["NAORIS", [0, 1, 0, 0, 0, 1, 1, 0, 0, 1], "открытый интерес 50% капитализации; на кастоди пришло $408 000", "группа не торгует с 09.11", 0], ["BILL", [1, 0, 0, 0, 0, 1, 0, 1, 0, 1], "−72% от максимума за 90 дней; открытый интерес +32% за 7 дней; на кастоди пришло $397 000", "рост уже идет: +23% за 7 дней; группа не торгует с 09.11; толпа в лонге (4,03)", 0], ["SHELL", [0, 1, 1, 0, 0, 0, 1, 0, 1, 0], "группа набрала нетто $70 000 за 14 дней; открытый интерес 83% капитализации; топ-трейдеры длиннее толпы (2,50 против 1,02)", "—", 0], ["OPEN", [1, 1, 0, 0, 0, 0, 0, 0, 1, 0], "−50% от максимума за 90 дней; топ-трейдеры длиннее толпы (3,28 против 1,02)", "—", 0], ["AEON", [0, 1, 0, 0, 1, 0, 0, 0, 0, 1], "у группы 14% оборота; на кастоди пришло $192 000", "группа выводит нетто $22 000; перпа на Binance нет", 0], ["KGEN", [1, 1, 0, 0, 0, 0, 0, 0, 0, 1], "−54% от максимума за 90 дней; на кастоди пришло $1,4 млн", "группа не торгует с 12.11", 0], ["BEAT", [1, 1, 0, 0, 0, 0, 0, 0, 0, 1], "−55% от максимума за 90 дней; на кастоди пришло $1,2 млн", "группа не торгует с 10.11", 0], ["ARX", [0, 1, 0, 0, 0, 1, 0, 0, 0, 1], "на кастоди пришло $551 000", "группа не торгует с 09.11", 0], ["STAR", [1, 1, 0, 0, 0, 0, 0, 0, 0, 1], "−73% от максимума за 90 дней; на кастоди пришло $440 000", "группа не торгует с 10.11; толпа в лонге (6,77)", 0], ["FHE", [0, 1, 0, 0, 0, 1, 1, 0, 0, 0], "открытый интерес 93% капитализации", "группа выводит нетто $29 000; толпа в лонге (5,15)", 0], ["BANK", [1, 1, 0, 0, 0, 0, 0, 0, 0, 0], "−66% от максимума за 90 дней", "—", 0], ["EDEN", [0, 1, 0, 0, 0, 0, 0, 0, 0, 1], "на кастоди пришло $629 000", "группа не торгует с 10.11", 0], ["XNY", [0, 1, 0, 0, 0, 0, 0, 0, 0, 0], "—", "группа не торгует с 09.11; толпа в лонге (4,17)", 0], ["EVAA", [0, 0, 0, 0, 1, 1, 1, 1, 1, 1], "у группы 13% оборота; открытый интерес 235% капитализации; открытый интерес +415% за 7 дней; толпа в шорте (0,33); на кастоди пришло $9 млн", "уже вырос: +932% за 30 дней; группа раздает: нетто $1,2 млн на рынок за 14 дней", 1], ["B2", [1, 1, 0, 0, 1, 1, 1, 0, 0, 0], "−55% от максимума за 90 дней; у группы 31% оборота; открытый интерес 52% капитализации", "группа раздает: нетто $579 000 на рынок за 14 дней", 1], ["ARIA", [0, 0, 0, 0, 1, 1, 1, 0, 1, 1], "у группы 17% оборота; открытый интерес 95% капитализации; толпа в шорте (0,90); на кастоди пришло $2,6 млн", "уже вырос: +113% за 30 дней", 1], ["BLESS", [0, 0, 0, 1, 1, 1, 1, 0, 0, 1], "перекладки $1,1 млн; у группы 17% оборота; открытый интерес 76% капитализации; на кастоди пришло $418 000", "уже вырос: +71% за 30 дней; группа раздает: нетто $805 000 на рынок за 14 дней", 1], ["VELVET", [0, 0, 1, 0, 0, 0, 0, 1, 0, 0], "группа набрала нетто $63 000 за 14 дней; открытый интерес +20% за 7 дней", "уже вырос: +77% за 30 дней", 1]];
+function nowSig(){const N=['обвал','база','набор','перекладки','контроль','малый оборот','плечо','интерес растет','расклад','поступление'];
+document.getElementById('now').innerHTML='<thead><tr><th>Токен</th><th class="n">Капитализация</th><th class="n">Счет</th><th>Признаки</th><th>За</th><th>Против</th></tr></thead><tbody>'+NOW.map(r=>{const n=r[1].reduce((a,b)=>a+b,0),st=r[4];return `<tr class="click" data-t="${r[0]}" style="${st?'opacity:.6':''}"><td><b>${r[0]}</b>${st?' <span class="tag">стоп</span>':''}</td><td class="n">${usd(D.tokens[r[0]].mcap)}</td><td class="n" style="${n>=6&&!st?'color:var(--team)':''}">${n} / 10</td><td><div style="display:flex;gap:2px;margin-top:4px">${r[1].map((v,i)=>`<i title="${N[i]}" style="display:block;width:10px;height:8px;background:${v?(st?'var(--mute)':'var(--team)'):'var(--track)'}"></i>`).join('')}</div></td><td class="note" style="font-family:Inter">${esc(r[2]).replace(/(\d) (\d{3})/g,'$1&nbsp;$2')}</td><td class="note" style="font-family:Inter">${esc(r[3]).replace(/(\d) (\d{3})/g,'$1&nbsp;$2')}</td></tr>`}).join('')+'</tbody>';
+document.getElementById('now').onclick=e=>{const r=e.target.closest('tr[data-t]');if(r){go('tokens');tokenCard(r.dataset.t)}}}
+function dlCsv(name,rows){const t=rows.map(r=>r.map(c=>'"'+String(c??'').replace(/\s+/g,' ').trim().replace(/"/g,'""')+'"').join(',')).join('\r\n');
+let o=document.getElementById('csvbox');if(!o){o=document.createElement('div');o.id='csvbox';o.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';o.innerHTML='<div class="card" style="width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:18px"></h3><textarea readonly style="width:100%;height:50vh;background:var(--panel);color:var(--ink);border:1px solid var(--line2);font:12px JetBrains Mono,monospace;padding:10px"></textarea><div class="btns" style="margin:0"><button class="btn" data-x="copy">Скопировать</button><button class="btn" data-x="close">Закрыть</button><span class="note" style="align-self:center"></span></div></div>';document.body.appendChild(o);
+o.onclick=e=>{const x=e.target.closest('[data-x]');const ta=o.querySelector('textarea');if(e.target===o||(x&&x.dataset.x==='close')){o.remove();return}if(x&&x.dataset.x==='copy'){ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value).then(()=>{},()=>{});o.querySelector('.note').textContent=ok?'скопировано':'выделено — нажмите Ctrl/Cmd+C'}}}
+o.querySelector('h3').textContent=name+'.csv · строк: '+(rows.length-1);o.querySelector('textarea').value=t;}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-csv]');if(!b)return;const id=b.dataset.csv;
+if(id==='wt'){dlCsv('wallets_'+tok,[['address','label','category','tokens',tok+'_rank',tok+'_amount',tok+'_pct','gas_from']].concat(WROWS.map(w=>{const r=w.toks[tok];return [w.a,w.g||w.l||'',CATN[catOf(w,tok)],Object.keys(w.toks).join(' '),r?r.r:'',r?r.amt:'',r?r.pct:'',w.p.fund||'']})));return}
+if(id==='mkt'){const T=D.tokens;dlCsv('tokens',[['token','name','price','mcap','fdv','vol24h','oi','group_tokens','group_usd','group_pct_circ','circ','max','holders']].concat(TK.map(t=>{const m=T[t];return [t,m.name,m.price,m.mcap,m.fdv,m.vol,oiOf(m),m.supply.group||0,Math.round((m.supply.group||0)*m.price),gpc(m).toFixed(2),m.circ,m.max,m.holdersN]})));return}
+if(id==='now'){dlCsv('signals',[['token','mcap','score','stop','1','2','3','4','5','6','7','8','9','10','pro','contra']].concat(NOW.map(r=>[r[0],D.tokens[r[0]].mcap,r[1].reduce((a,b)=>a+b,0),r[4],...r[1],r[2],r[3]])));return}
+const t=document.getElementById(id);dlCsv(id,[...t.rows].map(r=>[...r.cells].map(c=>c.textContent)))});
+function setHash(){const h='#'+view+'/'+tok+((view==='wallets'||view==='graph')&&curW?'/'+curW:'');if(cur()!==h)history.replaceState(null,'',PM?'/'+h.slice(1):h)}
+function spark(t){const S=D.tokens[t].series;if(!S||!S.px.length)return'';const px=S.px,n=px.length,W=320,H=96,mx=Math.max(...px),mn=Math.min(...px),X=i=>4+i/(n-1)*(W-8),Y=v=>8+(1-(v-mn)/((mx-mn)||1))*(H-22);
+const d0=new Date(S.d0+'T00:00:00Z'),dt=i=>{const d=new Date(+d0+i*864e5);return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')};
+const C={c:['var(--ink)','на кастоди'],i:['var(--team)','набор'],o:['var(--coral)','вывод']};
+const marks=S.ev.map(([i,k,v])=>{const x=X(i),y=Y(px[i]),tt=`<title>${dt(i)}: ${C[k][1]} ${usd(v)}</title>`;return k==='c'?`<circle cx="${x}" cy="${y}" r="4.5" fill="var(--bg)" stroke="${C.c[0]}" stroke-width="1.5">${tt}</circle>`:k==='i'?`<path d="M${x} ${y-9}l4 6h-8z" fill="${C.i[0]}">${tt}</path>`:`<path d="M${x} ${y+9}l4 -6h-8z" fill="${C.o[0]}">${tt}</path>`}).join('');
+return `<h4>Цена и действия группы</h4><svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Цена ${t} с ${dt(0)}"><path d="M${px.map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L')}" fill="none" stroke="var(--mute)" stroke-width="1.2"/>${marks}<text x="4" y="${H-1}" font-size="9" fill="var(--mute)" font-family="JetBrains Mono,monospace">${dt(0)} · ${price(px[0])}</text><text x="${W-4}" y="${H-1}" font-size="9" fill="var(--mute)" text-anchor="end" font-family="JetBrains Mono,monospace">${dt(n-1)} · ${price(px[n-1])}</text></svg><div class="lg"><span><i class="dot" style="background:var(--team)"></i>набор</span><span><i class="dot" style="background:var(--coral)"></i>вывод</span><span><i class="dot" style="background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink);border-radius:50%"></i>пакет на кастоди</span></div>${S.ev.length?`<details style="margin-top:6px"><summary>события, ${S.ev.length}</summary>${[...S.ev].reverse().map(([i,k,v])=>kv(dt(i)+' · '+C[k][1],usd(v))).join('')}</details>`:'<p class="note" style="margin:6px 0 0">Заметных действий группы с '+dt(0)+' не видно.</p>'}`}
+const kv=(a,v)=>`<div class="kv"><span>${a}</span><span>${v}</span></div>`;
+function renderPatterns(){
+const full=p=>Object.keys(D.wallets).find(a=>a.startsWith(p))||p;
+document.getElementById('pats').innerHTML=PAT.map(p=>`<details class="sig"><summary><b>${esc(p.t)}</b><span class="tk">${esc(p.tok)}</span><span class="s">${esc(p.s||'')}</span></summary><div class="body"><p style="margin:0">${esc(p.p)}</p>${(p.a||[]).length?`<div class="btns">${p.a.map(x=>`<button class="btn" data-a="${esc(full(x))}">${esc(nameOf(full(x)))}</button>`).join('')}</div>`:''}</div></details>`).join('');
+}
+document.getElementById('pats').onclick=e=>{const b=e.target.closest('[data-a]');if(b){go('wallets');walletCard(b.dataset.a,document.getElementById('side2'))}};
+/* graph */
+const cv=document.getElementById('cv');let G={n:[],e:[]},cam={x:0,y:0,k:1},sel=null;
+function buildGraph(){
+const nodes=new Map(),E=[];
+const add=(id,o)=>{if(!nodes.has(id))nodes.set(id,Object.assign({id,x:(Math.random()-.5)*600,y:(Math.random()-.5)*600,vx:0,vy:0},o));return nodes.get(id)};
+for(const w of Object.values(D.wallets)){const r=w.toks[tok];if(!r)continue;const c=catOf(w,tok);if(c==='cex'||c==='dex')continue;add(w.a,{c,r:3+Math.sqrt(r.pct)*4,lab:w.g||w.l||'',a:w.a})}
+for(const e of D.edges)if(e.t===tok&&nodes.has(e.a)&&nodes.has(e.b))E.push({s:e.a,t:e.b,w:e.amt,n:e.n});
+for(const f of D.groupFlows)if(f.t===tok&&nodes.has(f.a)){const gid='g:'+f.g;const ga=Object.keys(D.groupAddr).find(x=>D.groupAddr[x]===f.g);const id=ga&&nodes.has(ga)?ga:gid;add(id,{c:'group',r:8,lab:f.g,a:ga||null});E.push({s:f.a,t:id,w:f.inn+f.out,n:f.n,g:1})}
+for(const h of D.hubs)if(h.t===tok&&h.h.length>=4){add(h.a,{c:'hub',r:6,lab:h.l||'контрагент',a:h.a,hub:1});h.h.forEach(m=>{if(nodes.has(m))E.push({s:h.a,t:m,w:0,n:1,h:1})})}
+const deg=new Map();E.forEach(e=>{deg.set(e.s,(deg.get(e.s)||0)+1);deg.set(e.t,(deg.get(e.t)||0)+1)});
+let N=[...nodes.values()].filter(n=>deg.get(n.id)||n.c==='group'||n.c==='team'||n.r>6);
+const ids=new Set(N.map(n=>n.id));const EE=E.filter(e=>ids.has(e.s)&&ids.has(e.t));
+EE.forEach(e=>{e.S=nodes.get(e.s);e.T=nodes.get(e.t)});
+for(let it=0;it<320;it++){const a=1-it/320;
+for(let i=0;i<N.length;i++){const p=N[i];for(let j=i+1;j<N.length;j++){const q=N[j];let dx=p.x-q.x,dy=p.y-q.y,d2=dx*dx+dy*dy+.01;if(d2>90000)continue;const f=900/d2;p.vx+=dx*f;p.vy+=dy*f;q.vx-=dx*f;q.vy-=dy*f}}
+for(const e of EE){const dx=e.T.x-e.S.x,dy=e.T.y-e.S.y,d=Math.sqrt(dx*dx+dy*dy)+.01,f=(d-60)*0.02;e.S.vx+=dx/d*f;e.S.vy+=dy/d*f;e.T.vx-=dx/d*f;e.T.vy-=dy/d*f}
+for(const p of N){p.vx-=p.x*0.004;p.vy-=p.y*0.004;p.x+=p.vx*a*0.6;p.y+=p.vy*a*0.6;p.vx*=.5;p.vy*=.5}}
+G={n:N,e:EE};const xs=N.map(n=>n.x),ys=N.map(n=>n.y);const W=cv.clientWidth||800,H=cv.clientHeight||600;const bw=Math.max(...xs)-Math.min(...xs)+60,bh=Math.max(...ys)-Math.min(...ys)+60;cam.k=Math.min(W/bw,H/bh,2);cam.x=W/2-(Math.min(...xs)+Math.max(...xs))/2*cam.k;cam.y=H/2-(Math.min(...ys)+Math.max(...ys))/2*cam.k;
+const ng=N.filter(n=>n.c==='group'||n.c==='linked').length;
+document.getElementById('gnote').textContent=`${tok}: ${N.length} узлов, ${EE.length} связей; группа и связанные — ${ng}. Биржи и пулы скрыты, ромбы — адреса вне топ-200, через которые проходили токены нескольких холдеров.`;
+draw();
+}
+function draw(){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.save();c.translate(cam.x,cam.y);c.scale(cam.k,cam.k);
+const coral=css('--coral'),rule=css('--edge'),ink=css('--ink');
+for(const e of G.e){c.strokeStyle=e.g?coral:rule;c.globalAlpha=sel&&(e.s===sel||e.t===sel)?1:e.h?.25:.55;c.lineWidth=(e.g?1.4:.8)*Math.max(.6,Math.min(2.5,Math.log10((e.w||1)+1)/3))/cam.k;c.beginPath();c.moveTo(e.S.x,e.S.y);c.lineTo(e.T.x,e.T.y);c.stroke()}
+c.globalAlpha=1;
+for(const n of G.n){const R=n.r/cam.k;c.fillStyle=n.c==='linked'?css('--bg'):col(n.c);c.beginPath();if(n.hub){c.moveTo(n.x,n.y-R);c.lineTo(n.x+R,n.y);c.lineTo(n.x,n.y+R);c.lineTo(n.x-R,n.y);c.closePath()}else c.arc(n.x,n.y,R,0,7);c.fill();if(n.c==='linked'){c.strokeStyle=coral;c.lineWidth=1.5/cam.k;c.stroke()}if(n.id===sel){c.strokeStyle=ink;c.lineWidth=3/cam.k;c.stroke()}}
+c.font=`${11/cam.k}px JetBrains Mono, monospace`;c.fillStyle=ink;c.lineWidth=3/cam.k;c.strokeStyle=css('--panel');
+for(const n of G.n)if(n.lab&&(n.c==='group'||n.r>11||n.id===sel)){const t=n.lab.slice(0,22),R=n.r/cam.k;c.strokeText(t,n.x+R+3/cam.k,n.y+4/cam.k);c.fillText(t,n.x+R+3/cam.k,n.y+4/cam.k)}
+c.restore()}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,m:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.m=1;cam.x=drag.cx+dx;cam.y=drag.cy+dy;draw()});
+cv.addEventListener('pointerup',e=>{const was=drag&&drag.m;drag=null;if(was)return;const r=cv.getBoundingClientRect();const x=(e.clientX-r.left-cam.x)/cam.k,y=(e.clientY-r.top-cam.y)/cam.k;let best=null,bd=1e9;for(const n of G.n){const d=Math.hypot(n.x-x,n.y-y);if(d<(n.r+8)/cam.k&&d<bd){bd=d;best=n}}if(best){sel=best.id;draw();if(best.a)walletCard(best.a,document.getElementById('side1'))}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,f=e.deltaY<0?1.15:1/1.15;cam.x=mx-(mx-cam.x)*f;cam.y=my-(my-cam.y)*f;cam.k*=f;draw()},{passive:false});
+const ro=new ResizeObserver(()=>{if(view==='graph'&&G.n.length)draw()});ro.observe(cv);
+function route(h0){const hp=((typeof h0==='string'&&h0)||cur()||'#tokens').slice(1).split('/');view=hp[0];if(!['tokens','graph','wallets','signals','group'].includes(view))view='tokens';if(hp[1]&&TK.includes(hp[1])&&hp[1]!==tok)tokenCard(hp[1]);if(hp[2]&&/^0x[0-9a-f]{40}$/.test(hp[2])){curW=hp[2];walletCard(hp[2],document.getElementById(view==='graph'?'side1':'side2'),1)}document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));if(view==='graph'&&!document.getElementById('gwrap').hidden)requestAnimationFrame(()=>{buildGraph();const g=Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Кастоди');if(!document.getElementById('side1').innerHTML)walletCard(g,document.getElementById('side1'),1)});scrollTo(0,0);setHash()}
+document.getElementById('gseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#gseg button').forEach(x=>x.classList.toggle('on',x===b));const c=b.dataset.m==='c';document.getElementById('gwrap').hidden=c;document.getElementById('cwrap').hidden=!c;if(!c)requestAnimationFrame(buildGraph)};
+const thb=document.getElementById('theme');const thl=()=>{thb.textContent=document.documentElement.dataset.theme==='light'?'темная':'светлая'};thl();
+thb.onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){}thl();if(D){renderMkt();tokenCard(tok)}if(view==='graph'&&G.n.length)draw()};
+const SNAP='02.12.2026, 16:35 UTC';
+async function live(){
+const J=async(u,o)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,Object.assign({signal:c.signal},o||{}));if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+const T=D.tokens;let okM=false,okC=false;
+try{const [pi,by,bg]=await Promise.all([J('https://fapi.binance.com/fapi/v1/premiumIndex').catch(()=>[]),J('https://api.bybit.com/v5/market/tickers?category=linear').catch(()=>({})),J('https://api.bitget.com/api/v2/mix/market/tickers?productType=usdt-futures').catch(()=>({}))]);
+const P=Object.fromEntries((Array.isArray(pi)?pi:[]).map(x=>[x.symbol,x])),B=Object.fromEntries(((by.result||{}).list||[]).map(x=>[x.symbol,x])),G=Object.fromEntries((bg.data||[]).map(x=>[x.symbol,x]));
+const ois=await Promise.all(TK.map(t=>P[t+'USDT']?J('https://fapi.binance.com/fapi/v1/openInterest?symbol='+t+'USDT').catch(()=>null):null));
+TK.forEach((t,i)=>{const m=T[t],s=t+'USDT',p=+(P[s]||{}).markPrice||+(B[s]||{}).lastPrice||0;if(!p)return;okM=true;m.price=p;m.mcap=p*m.circ;m.fdv=p*m.max;
+if(P[s]&&P[s].lastFundingRate!=null)m.fund=+(+P[s].lastFundingRate*100).toFixed(4);if(ois[i]&&ois[i].openInterest)m.oi.Binance=Math.round(+ois[i].openInterest*p);if(B[s]&&B[s].openInterestValue)m.oi.Bybit=Math.round(+B[s].openInterestValue);if(G[s]&&G[s].holdingAmount)m.oi.Bitget=Math.round(+G[s].holdingAmount*(+G[s].lastPr||p));
+if(m.series&&m.series.px.length)m.series.px[m.series.px.length-1]=p})}catch(e){}
+try{const A=[...new Set(Object.keys(D.groupAddr).concat(Object.keys(D.extra||{})))];const calls=[];TK.forEach(t=>{calls.push({t,k:'d',data:'0x313ce567'});A.forEach(a=>calls.push({t,k:'b',data:'0x70a08231'+a.slice(2).padStart(64,'0')}))});
+const rpc=async(url)=>{const res=[];for(let i=0;i<calls.length;i+=80){const part=calls.slice(i,i+80);const r=await J(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(part.map((c,j)=>({jsonrpc:'2.0',id:i+j,method:'eth_call',params:[{to:T[c.t].ca,data:c.data},'latest']})))});if(!Array.isArray(r))throw 0;r.forEach(x=>{res[x.id]=x.result})}return res};
+let R=null;for(const u of ['https://bsc-dataseed.binance.org/','https://bsc-rpc.publicnode.com','https://bsc-dataseed1.defibit.io/']){try{R=await rpc(u);break}catch(e){}}
+if(R){const dec={},sum={};calls.forEach((c,i)=>{const v=R[i];if(!v||v==='0x')return;if(c.k==='d')dec[c.t]=Number(BigInt(v));else sum[c.t]=(sum[c.t]||0n)+BigInt(v)});
+TK.forEach(t=>{if(dec[t]==null||sum[t]==null)return;const m=T[t],v=Number(sum[t]/(10n**BigInt(Math.max(0,dec[t]-4))))/1e4;if(m.g0==null)m.g0=m.supply.group||0;const d=v-(m.supply.group||0);m.supply.other=Math.max(0,(m.supply.other||0)-d);m.supply.group=v;okC=true})}}catch(e){}
+if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getElementById('stamp').textContent=(okM?'цены и фьючерсы':'')+(okM&&okC?', ':'')+(okC?'балансы группы':'')+' — '+z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC · переводы и сигналы — снимок '+SNAP;overview_live();}
+}
+function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
+async function boot(){
+const r=await fetch(PM?'/data.json':'data.json');const rd=r.body.getReader();const parts=[];let got=0;const L=document.getElementById('load');
+for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;L.textContent=`Загружаю данные… ${(got/1e6).toFixed(1)} МБ`}
+const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+D=JSON.parse(new TextDecoder().decode(buf));
+L.hidden=true;document.getElementById('main').hidden=false;
+chips();renderWallets();overview();groupView();timeline();nowSig();excl();renderClusters();renderPatterns();
+const cu=Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Кастоди');walletCard(cu,document.getElementById('side2'),1);
+addEventListener('hashchange',()=>route());addEventListener('popstate',()=>route());if(PM)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();go(a.getAttribute('href').slice(1))}});route(H0);
+live();setInterval(live,12*3600*1000);
+}
+boot().catch(e=>{document.getElementById('load').textContent='Не удалось загрузить данные: '+e.message});
+}
+</script>
+</body>
+</html>
