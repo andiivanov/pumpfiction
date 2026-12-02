@@ -96,7 +96,7 @@ main{padding:16px 16px 48px}
 .sec h2{font-size:22px}
 th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--ink)}th.s.on{color:var(--ink)}
 tr.sel{background:var(--track)}
-.seg{display:inline-flex;border:1px solid var(--rule);margin-bottom:14px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);margin-bottom:14px}
 .seg button{border:0;background:transparent;color:var(--mute);padding:8px 14px;font:12px "JetBrains Mono",monospace;cursor:pointer;min-height:36px}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .tc h3{font-size:30px}.tc .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin:14px 0}
@@ -183,52 +183,46 @@ footer{padding:0 max(4vw,16px) 48px}
 </div>
 </section>
 <section class="view" id="v-history">
-<!--BT0--><details class="more" open><summary>Бэктест: как сигналы сработали бы раньше</summary>
-<div id="btk" class="kpis" style="margin:12px 0 16px"></div>
-<p class="note" style="max-width:86ch;font-family:Inter;margin:0 0 16px">Счет пересчитан на каждый день с 25.09 по 18.11.2026 по тем же правилам и только по данным, известным на этот день. Памп — рост цены закрытия на 50% и больше за следующие 14 дней.</p>
-<h3 style="font-size:15px;margin:18px 0 8px">Ранний профиль: кто из таких токенов вырос</h3><p class="note" style="max-width:86ch;font-family:Inter;margin:0 0 8px">Профиль — у группы от 5% оборота и в обороте до 25% предложения, пока токен еще не вырос на 20% за месяц. Так выглядели EVAA, ARIA, JCT и AIN до своих главных движений. Ниже — все 11 токенов, у которых профиль был с 25.09 по 02.11, и лучший рост за следующие 30 дней.</p><div class="scroll"><table id="btpr" class="stack"></table></div><p class="note" style="font-family:Inter;margin:8px 0 0" id="btprn"></p>
-<h3 style="font-size:15px;margin:22px 0 8px">Прошлые пампы: что показывал счет до старта</h3>
-<div class="scroll"><table id="bteps" class="stack"></table></div>
-<h3 style="font-size:15px;margin:22px 0 8px">Все сигналы «6 и больше»: что было дальше</h3>
-<div class="scroll"><table id="btent" class="stack"></table></div>
-<div class="grid2" style="margin-top:22px"><div><h3 style="font-size:15px;margin:0 0 8px">Доля дней с пампом по счету</h3><table id="btsc"></table><p class="note" style="font-family:Inter;margin:10px 0 0" id="btold"></p></div><div><h3 style="font-size:15px;margin:0 0 8px">По признакам</h3><table id="btcr"></table></div></div>
-<ul class="note" style="max-width:86ch;font-family:Inter;margin:16px 0 0;padding-left:18px"><li>высокий счет чаще встречается уже во время роста, поэтому доля по дням завышает пользу для входа; честнее смотреть таблицу сигналов выше;</li><li>веса подобраны на этом же отрезке, проверки на новых данных еще не было;</li><li>баланс группы на прошлые даты восстановлен обратным счетом от текущего по переводам;</li><li>открытый интерес и расклад счетов — история Bybit, пересчитанная к общему объему по сегодняшней пропорции; у AIN и STAR этих данных нет, признак «топ-трейдеры длиннее толпы» в истории не учтен;</li><li>доля предложения в обороте взята текущая;</li><li>выборка — 30 токенов и 55 дней, пампы одного токена идут сериями, поэтому проценты — ориентир, а не статистика.</li></ul>
-</details><!--BT1-->
-<details class="more" id="h-score"><summary>Как считается счет</summary><p class="note" style="font-family:Inter;margin:0 0 4px">Семь признаков, максимум 10 баллов. Квадратики в таблице — баллы в этом же порядке, слева направо.</p><ol class="note" style="font-family:Inter;line-height:1.7;max-width:80ch">
-<li>контроль — у группы от 5% оборота: 1 балл, от 10%: 2 балла;</li>
-<li>малый оборот — в обороте до 25% предложения: 1 балл;</li>
-<li>плечо — открытый интерес от 50% капитализации: 1 балл;</li>
-<li>интерес растет — открытый интерес на Binance +15% за 7 дней: 1 балл;</li>
-<li>расклад — толпа в шорте: 2 балла; топ-трейдеры длиннее толпы в 1,3 раза: 1 балл;</li>
-<li>импульс — цена выросла на 20% и больше за 30 дней: 2 балла;</li>
-<li>приток — группа набрала нетто от $10 000 за 14 дней, на кастоди пришло от $100 000 за 30 дней или недавно был разлок: 1 балл.</li></ol>
-<p class="note" style="font-family:Inter;max-width:80ch">Таблица разбита на четыре блока по этапу. «Ранний профиль» — цель платформы: токены, которые сейчас выглядят так же, как EVAA, ARIA, JCT и AIN до своих главных движений. Внутри блока токены идут по счету, но сам счет на раннем этапе проверен слабо: главное — попадание в профиль. «Уже в росте» — токены, где движение началось; счет здесь работает лучше всего, но риск обвала вдвое выше.</p><p class="note" style="font-family:Inter;max-width:80ch">Стоп-фактор один: группа за 14 дней вывела на рынок на $250 000 больше, чем набрала. Такие токены внизу таблицы — на истории после этого обвал от 30% случался в 43% дней против 13%. Пометка «перегрет» — рост от 50% за 30 дней: пампы продолжаются чаще, но и обвалы тоже.</p><p class="note" style="font-family:Inter;max-width:80ch">Веса взяты из бэктеста ниже. Из счета убраны «обвал», «база» и «перекладки»: на истории они не отличали дни перед пампом, а первые два работали в обратную сторону. Слабые места: веса подобраны на 55 днях и 30 токенах и на новых данных не проверены; «топ-трейдеры длиннее толпы» на истории не проверен; потоки группы видны только по последним 200 переводам каждого кошелька. Это совпадение признаков, а не прогноз.</p><div class="grid2 two" style="margin-bottom:28px">
-<div><h4 class="note" style="margin:0 0 6px">ПЕРЕД РОСТОМ</h4><ul class="chk">
-<li>у группы от 10% оборота</li>
-<li>в обороте до 25% предложения</li>
-<li>токен уже растет: от +20% за месяц</li>
-<li>счета в шорте, топ-трейдеры в лонге</li>
-<li>открытый интерес от половины капитализации и растет</li>
-<li>группа получает токены: набор или пакет на кастоди</li></ul></div>
-<div><h4 class="note" style="margin:0 0 6px">ПЕРЕД ПАДЕНИЕМ</h4><ul class="chk">
-<li>группа выводит токены на рынок в рост</li>
-<li>открытый интерес на максимуме</li>
-<li>фандинг 0,3-0,5% за 4 часа</li>
-<li>счета переходят в лонг, топ-трейдеры выходят</li>
-<li>крупный холдер продает разом</li>
-<li>вестинг команды уходит на биржу</li></ul></div>
-</div></details>
-<details class="more"><summary>Пампы и действия группы</summary><button class="btn csv" data-csv="pumps">CSV</button><div class="scroll"><table id="pumps" class="stack"></table></div></details>
-<details class="more"><summary>Паттерны группы</summary><div id="pats" style="margin-top:8px"></div></details>
-<details class="more"><summary>Фьючерсы Binance, 30-60 дней · последние значения на 02.12, 18:50 UTC</summary><button class="btn csv" data-csv="futs">CSV</button><div class="scroll"><table id="futs" class="stack"></table></div></details>
-<details class="more"><summary>Выводы</summary><div id="tlx" style="max-width:80ch;color:var(--ink2)"></div></details>
-<details class="more"><summary>Кто эта группа</summary>
+<div class="seg" id="hseg"><button data-h="bt" class="on">Бэктест</button><button data-h="pumps">Пампы</button><button data-h="pat">Паттерны</button><button data-h="futs">Фьючерсы</button><button data-h="grp">Группа</button><button data-h="meth">Методика</button></div>
+<!--BT0--><div class="hs" data-h="bt">
+<div id="btk" class="kpis" style="margin:0 0 20px"></div>
+<h3 style="font-size:15px;margin:0 0 4px">Ранний профиль: кто из таких токенов вырос</h3>
+<p class="note" style="font-family:Inter;margin:0 0 8px">У группы от 5% оборота, в обороте до 25% предложения, роста за месяц еще нет. Профиль был у 11 токенов с 25.09 по 02.11.</p>
+<div class="scroll"><table id="btpr" class="stack"></table></div><p class="note" style="font-family:Inter;margin:8px 0 0" id="btprn"></p>
+<details class="more" style="margin-top:22px"><summary>Прошлые пампы: счет до старта</summary><div class="scroll"><table id="bteps" class="stack"></table></div></details>
+<details class="more"><summary>Сигналы «6 и больше»: что было дальше</summary><div class="scroll"><table id="btent" class="stack"></table></div></details>
+<details class="more"><summary>Счет и признаки на истории</summary><div class="grid2" style="margin-top:8px"><div><table id="btsc"></table><p class="note" style="font-family:Inter;margin:10px 0 0" id="btold"></p></div><div><table id="btcr"></table></div></div></details>
+<details class="more"><summary>Как считали и чему не верить</summary>
+<ul class="note" style="max-width:86ch;font-family:Inter;margin:8px 0 0;padding-left:18px"><li>счет пересчитан на каждый день с 25.09 по 18.11.2026 только по данным, известным на этот день; памп — рост цены закрытия от 50% за 14 дней;</li><li>высокий счет чаще встречается уже во время роста, поэтому доля по дням завышает пользу для входа;</li><li>веса подобраны на этом же отрезке, проверки на новых данных еще не было;</li><li>баланс группы на прошлые даты восстановлен обратным счетом от текущего;</li><li>открытый интерес и расклад счетов — история Bybit, приведенная к общему объему; у AIN и STAR этих данных нет;</li><li>выборка — 30 токенов и 55 дней, пампы идут сериями у одних токенов.</li></ul></details>
+</div><!--BT1--><!--HS-->
+<div class="hs" data-h="pumps" hidden><button class="btn csv" data-csv="pumps">CSV</button><div class="scroll"><table id="pumps" class="stack"></table></div><h3 style="font-size:15px;margin:24px 0 8px">Выводы</h3><div id="tlx" style="max-width:80ch;color:var(--ink2)"></div></div>
+<div class="hs" data-h="pat" hidden><div id="pats"></div></div>
+<div class="hs" data-h="futs" hidden><p class="note" style="font-family:Inter;margin:0 0 8px">Binance, 30-60 дней. Последние значения — на 02.12, 18:50 UTC.</p><button class="btn csv" data-csv="futs">CSV</button><div class="scroll"><table id="futs" class="stack"></table></div></div>
+<div class="hs" data-h="grp" hidden>
 <p style="max-width:70ch;color:var(--ink2);margin:0 0 20px">Профессиональный маркет-мейкер: около $0,5 млрд в BTC, золоте, стейблах и десятках токенов Binance Alpha. Название фирмы ончейн не видно.</p>
 <button class="btn csv" data-csv="gw">CSV</button><div class="scroll"><table id="gw" class="stack"></table></div>
 <p class="note" style="margin-top:8px">Оценки BscScan и Etherscan на 02.12.2026, 12:10 UTC. Для неликвидных токенов они могут быть неточными.</p>
 <div class="grid2 two" style="margin-top:28px"><div><h4 class="note" style="margin:0 0 6px">BNB CHAIN, ТОП ПОЗИЦИЙ</h4><table id="gb"></table></div><div><h4 class="note" style="margin:0 0 6px">ETHEREUM, ТОП ПОЗИЦИЙ</h4><table id="ge"></table></div></div>
-</details>
-<details class="more"><summary>Методика и исключенные токены</summary>
+</div>
+<div class="hs" data-h="meth" hidden><h3 style="font-size:15px;margin:0 0 8px">Счет: 7 признаков, 10 баллов</h3>
+<table style="max-width:760px"><thead><tr><th>Признак</th><th>Условие</th><th class="n">Баллы</th></tr></thead><tbody>
+<tr><td>контроль</td><td>у группы от 5% оборота / от 10%</td><td class="n">1 / 2</td></tr>
+<tr><td>малый оборот</td><td>в обороте до 25% предложения</td><td class="n">1</td></tr>
+<tr><td>плечо</td><td>открытый интерес от 50% капитализации</td><td class="n">1</td></tr>
+<tr><td>интерес растет</td><td>открытый интерес на Binance +15% за 7 дней</td><td class="n">1</td></tr>
+<tr><td>расклад</td><td>топ-трейдеры длиннее толпы в 1,3 раза / толпа в шорте</td><td class="n">1 / 2</td></tr>
+<tr><td>импульс</td><td>цена +20% и больше за 30 дней</td><td class="n">2</td></tr>
+<tr><td>приток</td><td>набор от $10 000 за 14 дней, пакет на кастоди от $100 000 за 30 дней или разлок</td><td class="n">1</td></tr>
+</tbody></table>
+<h3 style="font-size:15px;margin:24px 0 8px">Этапы</h3>
+<table style="max-width:760px"><tbody>
+<tr><td><b>Ранний профиль</b></td><td>у группы от 5% оборота, в обороте до 25% предложения, роста за месяц нет</td></tr>
+<tr><td><b>Уже в росте</b></td><td>цена +20% и больше за 30 дней; «перегрет» — от +50%</td></tr>
+<tr><td><b>Группа раздает</b></td><td>за 14 дней вывела на рынок на $250 000 больше, чем набрала</td></tr>
+<tr><td><b>Профиля нет</b></td><td>все остальные</td></tr>
+</tbody></table>
+<p class="note" style="font-family:Inter;max-width:80ch;margin-top:12px">Счет и этапы считаются при открытии страницы на текущем рынке. Переводы и балансы обновляются каждые 12 часов. Веса подобраны на 55 днях и 30 токенах; это совпадение признаков, а не прогноз.</p>
+<h3 style="font-size:15px;margin:24px 0 8px">Данные и отбор</h3>
 <ul class="chk" style="max-width:80ch">
 <li>топ-200 холдеров каждого токена и до 200 последних переводов каждого холдера, BscScan</li>
 <li>цена, капитализация и оборот — CoinGecko; открытый интерес — Binance, Bybit, Bitget, Aster</li>
@@ -238,7 +232,7 @@ footer{padding:0 max(4vw,16px) 48px}
 <li>отбор: через адреса маркет-мейкера прошло 785 токенов; в анализе все, где у него есть позиция и есть перп на Binance Futures. Капитализация не критерий. AEON взят как исключение: перпа на Binance у него нет, только на Bybit, Bitget и Aster</li>
 </ul>
 <button class="btn csv" data-csv="excl">CSV</button><div class="scroll" style="margin-top:14px"><table id="excl" class="stack"></table></div>
-</details>
+</div>
 </section>
 </main>
 
@@ -365,6 +359,8 @@ document.getElementById('sseg').onclick=e=>{const b=e.target.closest('button');i
 tokenCard(DEF);
 }
 function renderMkt(){nowSig()}
+function hsec(h){document.querySelectorAll('#hseg button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));document.querySelectorAll('#v-history .hs').forEach(d=>d.hidden=d.dataset.h!==h)}
+document.getElementById('hseg').onclick=e=>{const b=e.target.closest('button');if(b)hsec(b.dataset.h)};
 function tokenCard(t,scroll){
 tok=t;document.querySelectorAll('.chips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));renderMkt();renderWallets();
 const m=D.tokens[t],s=m.supply,b=m.bsc,oi=oiOf(m),u=UNL.find(x=>x[0]===t),f=FUTS.find(x=>x[0]===t);
@@ -382,7 +378,7 @@ ${f?`<h4>Фьючерсы</h4>${kv('OI',esc(f[1]))}${kv('фандинг 60 д',e
 ${u?`<h4>Разлоки</h4><p style="margin:0;font-size:13px">${esc(u[1])}</p><p class="note" style="margin:6px 0 0">${esc(u[2])} · <a href="${esc(u[3])}" target="_blank" rel="noopener">источник</a></p>`:''}
 ${pats.length?`<h4>Паттерны</h4>${pats.map(p=>`<div class="kv"><button class="lnk" data-p="${PAT.indexOf(p)}" style="text-align:left">${esc(p.t)}</button></div>`).join('')}`:''}
 <div class="btns"><a class="btn" href="#graph">граф связей</a><a class="btn" href="#wallets">холдеры</a></div></div>`;
-el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{go('history');setTimeout(()=>{const pp=document.getElementById('pats');pp.closest('details').open=true;const d=pp.querySelectorAll('details')[+x.dataset.p];d.open=true;d.scrollIntoView({block:'start'})},50)});
+el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{go('history');hsec('pat');setTimeout(()=>{const d=document.querySelectorAll('#pats details')[+x.dataset.p];d.open=true;d.scrollIntoView({block:'start'})},50)});
 setHash();if(scroll&&innerWidth<900)el.scrollIntoView({behavior:'smooth'});
 }
 let WL=false;const DET={};function loadDet(a){const c=a[2];if(!DET[c])DET[c]=fetch(BASE+'d/'+c+'.json'+VQ).then(r=>r.json()).then(j=>{for(const x in j){const w=D.wallets[x];if(!w)continue;for(const t in j[x])if(w.toks[t])Object.assign(w.toks[t],j[x][t])}});return DET[c].then(()=>{for(const x in D.wallets)if(x[2]===c)D.wallets[x]._d=1})}
@@ -447,20 +443,21 @@ const big=ev.filter(e=>e[1]!=='c').sort((a,b)=>b[2]-a[2]).slice(0,12);return ev.
 
 
 
+
+const STG={early:['Ранний профиль','как EVAA и ARIA до старта · на истории вдвое выросли 5 из 11'],run:['Уже в росте','от +20% за месяц · обвалы вдвое чаще'],none:['Профиля нет','у группы мало или в обороте много'],stop:['Группа раздает','вывела на рынок от $250 000 за 14 дней']};
 /*BT0*/const SQN=['контроль','контроль','малый оборот','плечо','интерес растет','расклад','расклад','импульс','импульс','приток'];const BT={"pr":{"p":[["EVAA",1,1165,"22.10","21.11",5.0],["AIN",1,1100,"02.10","01.11",23.8],["ARIA",1,605,"12.10","11.11",11.5],["JCT",1,535,"11.10","08.11",40.8],["BLESS",1,169,"19.10","16.11",18.5],["LIGHT",1,80,"26.09","24.10",74.3],["AIO",1,59,"30.10","08.11",25.5],["UAI",1,30,"27.10","31.10",20.9],["B2",1,27,"02.11","10.11",35.5],["BLUAI",1,22,"12.10","25.10",35.2],["FHE",1,11,"22.10","28.10",9.5]],"q":[19,2,[["APR",132],["VELVET",125]]]},"n":1650,"base":14,"sc":[["0–1",669,6,12],["2–3",512,9,13],["4–5",333,19,12],["6–7",80,40,22],["8 и больше",56,75,30]],"osc":[["0–2",755,7],["3–5",769,16],["6 и больше",126,37]],"cr":[["расклад","до 2",83,53,12],["импульс","2",220,45,9],["контроль","до 2",812,24,4],["малый оборот","1",935,19,7],["плечо","1",692,18,11],["интерес растет","1",293,19,13],["приток","1",300,17,13],["обвал","убран",423,11,15],["база","убран",932,10,19],["перекладки","убран",304,15,14]],"eps":[["AIN","25.09","04.10",167,null,null,null,3,[1,1,1,0,0,0,0,0,0,0]],["VELVET","28.09","02.10",71,null,1,1,1,[1,0,0,0,0,0,0,0,0,0]],["JCT","29.09","09.10",60,null,3,3,3,[1,1,1,0,0,0,0,0,0,0]],["ARIA","08.10","21.10",103,5,5,5,5,[1,1,1,1,0,0,0,0,0,1]],["JCT","11.10","24.10",290,3,6,8,4,[1,1,1,0,1,0,0,0,0,0]],["LIGHT","12.10","24.10",54,4,6,6,6,[1,1,1,1,0,0,0,1,1,0]],["XNY","18.10","28.10",59,0,0,0,0,[0,0,0,0,0,0,0,0,0,0]],["BTR","19.10","22.10",54,2,1,1,1,[0,0,0,1,0,0,0,0,0,0]],["BLESS","19.10","29.10",79,4,4,4,4,[1,1,1,1,0,0,0,0,0,0]],["ARIA","22.10","05.11",164,4,9,7,7,[1,1,1,1,1,0,0,1,1,0]],["EVAA","22.10","04.11",202,5,3,3,3,[1,0,1,1,0,0,0,0,0,0]],["AIN","23.10","01.11",709,5,5,5,5,[1,1,1,0,0,0,0,1,1,0]],["APR","23.10","01.11",132,1,2,2,1,[0,0,0,1,0,0,0,0,0,0]],["JCT","25.10","08.11",86,3,9,6,9,[1,1,1,1,1,1,1,1,1,0]],["AIO","25.10","08.11",50,3,3,3,3,[1,1,1,0,0,0,0,0,0,0]],["BEAT","25.10","06.11",66,0,0,0,0,[0,0,0,0,0,0,0,0,0,0]],["UAI","04.11","06.11",79,3,3,3,3,[1,1,1,0,0,0,0,0,0,0]],["BLESS","04.11","16.11",142,7,5,4,4,[1,1,1,1,0,0,0,0,0,0]],["ARIA","06.11","19.11",73,6,9,10,10,[1,1,1,1,1,1,1,1,1,1]],["VELVET","08.11","18.11",72,1,1,1,1,[1,0,0,0,0,0,0,0,0,0]],["EVAA","11.11","21.11",512,7,10,9,9,[1,1,1,1,0,1,1,1,1,1]],["SHELL","12.11","13.11",87,0,0,0,0,[0,0,0,0,0,0,0,0,0,0]],["NAORIS","13.11","22.11",51,1,2,2,2,[0,0,1,0,0,0,0,0,0,1]],["BLESS","17.11","24.11",76,5,6,8,10,[1,1,1,1,1,1,1,1,1,1]],["ARIA","20.11","29.11",57,10,9,9,9,[1,1,1,1,0,1,1,1,1,1]],["VELVET","21.11","27.11",76,1,4,2,2,[1,0,0,0,1,0,0,0,0,0]],["EVAA","27.11","30.11",1149,10,9,9,5,[1,1,1,1,0,0,0,0,0,1]]],"ent":[["B2","03.10",6,-1,-17,14,[1,1,1,1,0,0,0,1,1,0]],["JCT","08.10",6,82,-30,14,[1,1,1,0,1,0,0,1,1,0]],["ARIA","10.10",7,100,-9,14,[1,1,1,1,0,0,0,1,1,1]],["EVAA","27.10",6,37,-4,14,[1,0,1,1,1,0,0,1,1,0]],["OPN","10.10",6,2,-24,14,[0,0,1,1,1,0,0,1,1,1]],["AEON","06.10",7,1,-46,14,[1,1,0,0,1,1,1,1,1,0]],["AIO","04.11",7,23,-13,14,[1,1,1,1,1,1,1,0,0,0]],["UAI","05.11",6,50,-66,14,[1,1,1,1,1,0,0,0,0,1]],["LIGHT","09.10",6,12,-8,14,[1,1,1,1,0,0,0,1,1,0]],["NAORIS","20.11",6,19,-12,12,[0,0,1,1,1,1,1,0,0,1]],["SHELL","14.11",6,-2,-14,14,[0,0,0,1,1,1,1,1,1,0]],["BLESS","28.10",7,15,-29,14,[1,1,1,1,1,0,0,1,1,0]],["BLESS","11.11",6,135,1,14,[1,1,1,1,1,0,0,0,0,1]]],"k":[27,7,10,13,13,4,3,4]};
 function btView(){const N=SQN;const sq=c=>'<div style="display:flex;gap:2px">'+c.map((v,i)=>`<i title="${N[i]}" style="display:block;width:10px;height:8px;background:${v?'var(--team)':'var(--track)'}"></i>`).join('')+'</div>';const s=v=>v==null?'—':`<span style="${v>=6?'color:var(--team)':''}">${v}</span>`;const k=BT.k;
-document.getElementById('btk').innerHTML=[[k[0],'пампов от +50% за 14 дней'],[k[1]+' из '+k[0],'со счетом 6+ на старте, было '+k[7]],[k[2]+' из '+k[0],'со счетом 5+ на старте'],[k[5]+' из '+k[4],'сигналов 6+ дали памп']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+document.getElementById('btk').innerHTML=[[BT.pr.p.filter(e=>e[2]>=100).length+' из '+BT.pr.p.length,'с ранним профилем выросли вдвое'],[BT.pr.q[1]+' из '+BT.pr.q[0],'без профиля выросли вдвое'],[k[1]+' из '+k[0],'пампов со счетом 6+ на старте'],[k[5]+' из '+k[4],'сигналов 6+ дали памп']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 document.getElementById('btpr').innerHTML='<thead><tr><th>Токен</th><th class="n">У группы, % оборота</th><th>Старт → пик</th><th class="n">Рост за 30 дней</th><th>Итог</th></tr></thead><tbody>'+BT.pr.p.map(e=>`<tr><td><b>${e[0]}</b></td><td class="n">${pcs(e[5])}</td><td class="mono" style="font-size:12px">${e[3]} → ${e[4]}</td><td class="n" style="${e[2]>=100?'color:var(--team)':''}">+${fmt(e[2],0)}%</td><td class="note" style="font-family:Inter">${e[2]>=100?'вырос в '+fmt(e[2]/100+1,1)+' раза':e[2]>=50?'рост без удвоения':'без движения'}</td></tr>`).join('')+'</tbody>';document.getElementById('btprn').textContent='Вдвое и больше выросли '+BT.pr.p.filter(e=>e[2]>=100).length+' из '+BT.pr.p.length+' токенов с профилем. Среди остальных '+BT.pr.q[0]+' токенов — '+BT.pr.q[1]+': '+BT.pr.q[2].map(x=>x[0]+' +'+x[1]+'%').join(', ')+'. У EVAA доля группы была на границе — около 5%.';
 document.getElementById('bteps').innerHTML='<thead><tr><th>Токен</th><th>Старт → пик</th><th class="n">Рост</th><th class="n">За 7 дней</th><th class="n">За 3 дня</th><th class="n">За 1 день</th><th class="n">На старте</th><th>Признаки на старте</th></tr></thead><tbody>'+BT.eps.map(e=>`<tr><td><b>${e[0]}</b></td><td class="mono" style="font-size:12px">${e[1]} → ${e[2]}</td><td class="n">+${fmt(e[3],0)}%</td><td class="n">${s(e[4])}</td><td class="n">${s(e[5])}</td><td class="n">${s(e[6])}</td><td class="n">${s(e[7])}</td><td>${sq(e[8])}</td></tr>`).join('')+'</tbody>';
 document.getElementById('btent').innerHTML='<thead><tr><th>Токен</th><th>Дата сигнала</th><th class="n">Счет</th><th class="n">Макс. рост за 14 дней</th><th class="n">Макс. просадка</th><th>Итог</th><th>Признаки</th></tr></thead><tbody>'+BT.ent.map(e=>`<tr><td><b>${e[0]}</b></td><td class="mono" style="font-size:12px">${e[1]}</td><td class="n">${e[2]}</td><td class="n" style="${e[3]>=50?'color:var(--team)':''}">${e[3]>=0?'+':'−'}${Math.abs(e[3])}%</td><td class="n">${e[4]>=0?'+':'−'}${Math.abs(e[4])}%</td><td class="note" style="font-family:Inter">${e[3]>=50?(e[4]<=-30?'памп, потом обвал':'памп'):e[4]<=-30?'обвал':e[3]>=25?'рост без пампа':'без движения'}</td><td>${sq(e[6])}</td></tr>`).join('')+'</tbody>';
 document.getElementById('btsc').innerHTML='<thead><tr><th>Счет</th><th class="n">Дней</th><th class="n">Памп</th><th class="n">Обвал от 30%</th></tr></thead><tbody>'+BT.sc.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n" style="${r[2]>=2*BT.base?'color:var(--team)':''}">${r[2]}%</td><td class="n">${r[3]}%</td></tr>`).join('')+`<tr><td>все дни</td><td class="n">${fmt(BT.n,0)}</td><td class="n">${BT.base}%</td><td class="n"></td></tr></tbody>`;document.getElementById('btold').textContent='Прежний счет из 10 равных признаков: '+BT.osc.map(r=>r[0]+' — '+r[2]+'%').join(', ')+'.';
 document.getElementById('btcr').innerHTML='<thead><tr><th>Признак</th><th class="n">Баллы</th><th class="n">Дней</th><th class="n">Горит</th><th class="n">Не горит</th></tr></thead><tbody>'+BT.cr.map(r=>`<tr style="${r[1]==='убран'?'opacity:.55':''}"><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n" style="${r[3]>=2*r[4]?'color:var(--team)':''}">${r[3]}%</td><td class="n">${r[4]}%</td></tr>`).join('')+'</tbody>'}/*BT1*/
-const STG={early:['Ранний профиль','как EVAA и ARIA до старта · на истории вдвое выросли 5 из 11'],run:['Уже в росте','от +20% за месяц · обвалы вдвое чаще'],none:['Профиля нет','у группы мало или в обороте много'],stop:['Группа раздает','вывела на рынок от $250 000 за 14 дней']};
 function nowSig(){const N=SQN,cnt={};NOW.forEach(r=>cnt[r[5]]=(cnt[r[5]]||0)+1);
 document.getElementById('sseg').innerHTML=[['all','Все',NOW.length],['early','Ранние',cnt.early||0],['run','В росте',cnt.run||0],['stop','Раздает',cnt.stop||0]].map(x=>`<button data-f="${x[0]}" class="${sflt===x[0]?'on':''}">${x[1]} ${x[2]}</button>`).join('');
 const H=[[null,'Токен',''],['n','Счет','n'],['mc','Капа','n'],['sh','У группы','n'],['fl','В обороте','n'],['oir','OI / капа','n'],['d30','30 дней','n'],[null,'Сигналы','']];
 let L=NOW.filter(r=>sflt==='all'||r[5]===sflt);if(srt.k)L=[...L].sort((a,b)=>((a[6][srt.k]??-1e9)-(b[6][srt.k]??-1e9))*srt.d);let last='';
-document.getElementById('now').innerHTML='<thead><tr>'+H.map(([k,n,c])=>`<th ${k?`data-k="${k}" class="s ${c} ${srt.k===k?'on':''}"`:''}>${n}${srt.k===k?(srt.d>0?' ↑':' ↓'):''}</th>`).join('')+'</tr></thead><tbody>'+L.map(r=>{const q=r[6],st=r[4],g=r[5];let h='';if(sflt==='all'&&!srt.k&&g!==last){last=g;h=`<tr class="grp"><td colspan="8" data-l=""><b>${STG[g][0]}</b> <span class="note" style="font-family:Inter">· ${STG[g][1]}</span></td></tr>`}
+document.getElementById('now').innerHTML='<thead><tr>'+H.map(([k,n,c])=>`<th ${k?`data-k="${k}" class="s ${c} ${srt.k===k?'on':''}"`:''}>${n}${k&&srt.k===k?(srt.d>0?' ↑':' ↓'):''}</th>`).join('')+'</tr></thead><tbody>'+L.map(r=>{const q=r[6],st=r[4],g=r[5];let h='';if(sflt==='all'&&!srt.k&&g!==last){last=g;h=`<tr class="grp"><td colspan="8" data-l=""><b>${STG[g][0]}</b> <span class="note" style="font-family:Inter">· ${STG[g][1]}</span></td></tr>`}
 return h+`<tr class="click ${r[0]===tok?'sel':''}" data-t="${r[0]}"><td><b>${r[0]}</b></td><td class="n"><span style="${q.n>=6&&!st?'color:var(--team)':''}">${q.n}</span><span class="sq">${r[1].map((v,i)=>`<i title="${N[i]}" class="${v?'on':''}"></i>`).join('')}</span></td><td class="n">${usd(q.mc)}</td><td class="n" style="${q.sh>=10?'':'color:var(--mute)'}">${pcs(q.sh)}</td><td class="n" style="${q.fl<=25?'':'color:var(--mute)'}">${fmt(q.fl,0)}%</td><td class="n" style="${q.oir>=50?'':'color:var(--mute)'}">${fmt(q.oir,0)}%</td><td class="n" style="${q.d30>=20?'color:var(--team)':q.d30<=-20?'color:var(--mute)':''}">${q.d30==null?'—':sg(q.d30)}</td><td>${r[2].map(x=>`<span class="tg p">${esc(x)}</span>`).join('')}${r[3].map((x,i)=>`<span class="tg ${st&&i===0?'x':''}">${esc(x)}</span>`).join('')}</td></tr>`}).join('')+'</tbody>'}
 function dlCsv(name,rows){const t=rows.map(r=>r.map(c=>'"'+String(c??'').replace(/\s+/g,' ').trim().replace(/"/g,'""')+'"').join(',')).join('\r\n');
 let o=document.getElementById('csvbox');if(!o){o=document.createElement('div');o.id='csvbox';o.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';o.innerHTML='<div class="card" style="width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:18px"></h3><textarea readonly style="width:100%;height:50vh;background:var(--panel);color:var(--ink);border:1px solid var(--line2);font:12px JetBrains Mono,monospace;padding:10px"></textarea><div class="btns" style="margin:0"><button class="btn" data-x="copy">Скопировать</button><button class="btn" data-x="close">Закрыть</button><span class="note" style="align-self:center"></span></div></div>';document.body.appendChild(o);
