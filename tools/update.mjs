@@ -80,20 +80,32 @@ async function readSite() {
   const radar = await jfetch(SITE + 'radar.json' + q).catch(() => ({ ts: 0, n: 0, dec: {}, rows: [] })), journal = await jfetch(SITE + 'journal.json' + q).catch(() => ({ t: [], k: {} }));
   return { core, W, det, radar, journal, src: 'site' };
 }
+function mergeJournal(a, b) {            // a: repo copy, b: live site copy
+  const last = x => (x && x.t && x.t.length ? x.t[x.t.length - 1] : 0);
+  if (!b || !b.t || !b.t.length) return a;
+  if (!a || !a.t || !a.t.length) return b;
+  if (b.t[0] <= last(a)) return last(b) >= last(a) ? b : a;        // overlapping histories: keep the newer one
+  const na = a.t.length, nb = b.t.length, out = { t: a.t.concat(b.t), k: {} };
+  for (const k of new Set([...Object.keys(a.k), ...Object.keys(b.k)])) {
+    const x = a.k[k], y = b.k[k];
+    out.k[k] = { b: (x ? x.b : Array(na).fill(null)).concat(y ? y.b : Array(nb).fill(null)), p: (x ? x.p : Array(na).fill(null)).concat(y ? y.p : Array(nb).fill(null)), s: (x ? x.s : ' '.repeat(na)) + (y ? y.s : ' '.repeat(nb)) };
+  }
+  return out;
+}
 async function loadState() {
   const repo = await readRepo();
   if (MOCK) return repo;
+  let S = repo;
   try {
     const head = await jfetch(SITE + 'core.json?nc=' + Date.now());
-    if (head.snap && head.seed === repo.core.seed && head.snap.block > repo.core.snap.block) { const s = await readSite(); log('state: live site, block', s.core.snap.block); return s; }
+    if (head.snap && head.seed === repo.core.seed && head.snap.block > repo.core.snap.block) { S = await readSite(); log('state: live site, block', S.core.snap.block); }
   } catch (e) { log('site state unavailable:', e.message); }
-  log('state: repo, block', repo.core.snap.block);
-  // the journal and the radar always continue from the live site when it has the longer history
-  try {
-    const q = '?nc=' + Date.now(), j = await jfetch(SITE + 'journal.json' + q), last = x => (x.t && x.t.length ? x.t[x.t.length - 1] : 0);
-    if (last(j) > last(repo.journal)) { repo.journal = j; repo.radar = await jfetch(SITE + 'radar.json' + q).catch(() => repo.radar); log('journal: live site,', j.t.length, 'points'); }
-  } catch (e) { }
-  return repo;
+  if (S === repo) {
+    log('state: repo, block', repo.core.snap.block);
+    try { const q = '?nc=' + Date.now(); S.journal = mergeJournal(repo.journal, await jfetch(SITE + 'journal.json' + q)); const r = await jfetch(SITE + 'radar.json' + q); if ((r.ts || 0) > (S.radar.ts || 0)) S.radar = r; } catch (e) { }
+  } else S.journal = mergeJournal(repo.journal, S.journal);
+  log('journal points:', S.journal.t.length);
+  return S;
 }
 
 // ---------- update ----------
