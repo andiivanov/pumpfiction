@@ -132,7 +132,7 @@ footer{padding:0 max(4vw,16px) 48px}
 <body>
 <header class="top">
 <button class="theme" id="theme" aria-label="Тема">светлая</button>
-<h1><a href="#tokens" style="color:inherit;text-decoration:none">Pump Fiction</a></h1>
+<h1><a href="#tokens/UAI" style="color:inherit;text-decoration:none">Pump Fiction</a></h1>
 <p class="meta">30 токенов BNB Chain · <span id="stamp">снимок 02.12.2026, 16:35 UTC</span></p>
 <nav class="tabs" id="tabs">
 <a href="#tokens" data-v="tokens">Токены</a>
@@ -443,7 +443,7 @@ if(id==='wt'){dlCsv('wallets_'+tok,[['address','label','category','tokens',tok+'
 if(id==='mkt'){const T=D.tokens;dlCsv('tokens',[['token','name','price','mcap','fdv','vol24h','oi','group_tokens','group_usd','group_pct_circ','circ','max','holders']].concat(TK.map(t=>{const m=T[t];return [t,m.name,m.price,m.mcap,m.fdv,m.vol,oiOf(m),m.supply.group||0,Math.round((m.supply.group||0)*m.price),gpc(m).toFixed(2),m.circ,m.max,m.holdersN]})));return}
 if(id==='now'){dlCsv('signals',[['token','mcap','score','stop','1','2','3','4','5','6','7','8','9','10','pro','contra']].concat(NOW.map(r=>[r[0],D.tokens[r[0]].mcap,r[1].reduce((a,b)=>a+b,0),r[4],...r[1],r[2],r[3]])));return}
 const t=document.getElementById(id);dlCsv(id,[...t.rows].map(r=>[...r.cells].map(c=>c.textContent)))});
-function setHash(){const h='#'+view+'/'+tok+((view==='wallets'||view==='graph')&&curW?'/'+curW:'');if(cur()!==h)history.replaceState(null,'',PM?'/'+h.slice(1):h)}
+function setHash(){const h='#'+view+'/'+tok+((view==='wallets'||view==='graph')&&curW?'/'+curW:'');if(PM){const p=view==='tokens'&&tok==='UAI'?'/':'/'+h.slice(1);if(location.pathname!==p||location.hash)history.replaceState(null,'',p)}else if(location.hash!==h)history.replaceState(null,'',h)}
 function spark(t){const S=D.tokens[t].series;if(!S||!S.px.length)return'';const px=S.px,n=px.length,W=320,H=96,mx=Math.max(...px),mn=Math.min(...px),X=i=>4+i/(n-1)*(W-8),Y=v=>8+(1-(v-mn)/((mx-mn)||1))*(H-22);
 const d0=new Date(S.d0+'T00:00:00Z'),dt=i=>{const d=new Date(+d0+i*864e5);return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')};
 const C={c:['var(--ink)','на кастоди'],i:['var(--team)','набор'],o:['var(--coral)','вывод']};
