@@ -328,7 +328,7 @@ const EXCL=[
 ['Нет перпа на Binance Futures','PUFFER, KII, DNA','—','перпы только на Bybit или Aster'],
 ['Появились поздно, перпов нет','GAEB, SHARE, DDD','—','пришли в кастоди только в конце ноября'],
 ['Не проверялись','Q, DGAI, BR','больше $20 млн','маркет-мейкер их набирает, перпы и доля не сверялись'],
-['Маркет-мейкер раздает','KITE, RIVER, CYS, IDOL, COLLECT, STBL, ASTER и другие','разная','в момент отбора маркет-мейкер выводил их, а не набирал']];
+['Маркет-мейкер выводит на рынок','KITE, RIVER, CYS, IDOL, COLLECT, STBL, ASTER и другие','разная','в момент отбора маркет-мейкер выводил их, а не набирал']];
 function excl(){document.getElementById('excl').innerHTML='<thead><tr><th>Причина</th><th>Токен</th><th class="n">Капитализация</th><th>Комментарий</th></tr></thead><tbody>'+EXCL.map(r=>`<tr><td class="note" style="font-family:Inter">${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td class="n">${esc(r[2])}</td><td class="note" style="font-family:Inter">${esc(r[3])}</td></tr>`).join('')+'</tbody>'}
 function timeline(){
 document.getElementById('pumps').innerHTML='<thead><tr><th>Токен</th><th>Рост</th><th class="n">Цена</th><th class="n">x</th><th class="n">Через 21 день</th><th>За 14 дней до</th><th>Во время роста</th><th>14 дней после пика</th><th>Вывод</th></tr></thead><tbody>'+PUMPS.map(r=>`<tr><td><b>${r[0]}</b></td><td class="note">${r[1]}</td><td class="n">${price(r[2])} → ${price(r[3])}</td><td class="n">${(r[3]/r[2]).toFixed(1).replace('.',',')}</td><td class="n">${r[4]==null?'еще идет':r[4]+'%'}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${r[8]==='группы еще не было'?'<span class="tag">'+esc(r[8])+'</span>':'<span class="tag group">'+esc(r[8])+'</span>'}</td></tr>`).join('')+'</tbody>';
