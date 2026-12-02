@@ -164,7 +164,7 @@ td.n{font-size:13px}
 :root[data-theme=light] .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .btn{border:0;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:500;background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)}
 .btn:hover{box-shadow:inset 0 0 0 1px var(--acc)}
-.csv{float:none}
+.csv{float:none;display:block;margin:0 0 10px auto;width:max-content}.lrow .csv,.controls .csv{display:inline-flex;align-items:center;margin-bottom:0}
 .tg{border:0;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--hover);color:var(--mute)}
 .tg.p{color:var(--team);background:color-mix(in srgb,var(--team) 12%,transparent)}
 .tg.x{color:var(--coral);background:color-mix(in srgb,var(--coral) 13%,transparent)}
@@ -172,6 +172,7 @@ td.n{font-size:13px}
 .sq i{border-radius:2px}.sq i.on{background:var(--acc)}
 input,select{border:0;border-radius:999px;padding:9px 16px;min-height:40px;font:14px var(--sans);background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)}
 input:focus,select:focus{outline:0;box-shadow:inset 0 0 0 1px var(--acc)}
+select{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2386868f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:12px;cursor:pointer}select option,select optgroup{background:var(--panel);color:var(--ink)}
 .meter,.bar{border-radius:999px;overflow:hidden}
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}
 .more{border:0;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--rule);padding:0 16px;margin-top:12px}
@@ -214,10 +215,10 @@ a{text-decoration-color:var(--line2)}
 <section class="view" id="v-wallets">
 <div class="controls" style="margin-top:20px"><span class="chips"></span>
 <input id="q" type="search" placeholder="Адрес или метка, по всем токенам" aria-label="Поиск по адресу">
-<select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select>
+<select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select><button class="btn csv" data-csv="wt" style="margin-left:auto">CSV</button>
 </div>
 <div class="grid2">
-<div class="scroll"><button class="btn csv" data-csv="wt">CSV</button><table id="wt" class="stack"></table><p class="note" id="wnote"></p></div>
+<div class="scroll"><table id="wt" class="stack"></table><p class="note" id="wnote"></p></div>
 <aside class="side" id="side2"></aside>
 </div>
 </section>
