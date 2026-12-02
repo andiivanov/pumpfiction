@@ -514,7 +514,7 @@ if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getEleme
 }
 function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
 async function boot(){
-const r=await fetch(PM?'/data.json':'data.json');const rd=r.body.getReader();const parts=[];let got=0;const L=document.getElementById('load');
+const r=await fetch(PM?'/data.json?v='+SNAP.replace(/\D/g,''):'data.json');const rd=r.body.getReader();const parts=[];let got=0;const L=document.getElementById('load');
 for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;L.textContent=`Загружаю данные… ${(got/1e6).toFixed(1)} МБ`}
 const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
 D=JSON.parse(new TextDecoder().decode(buf));
