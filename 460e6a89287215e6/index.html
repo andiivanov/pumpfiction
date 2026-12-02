@@ -133,7 +133,7 @@ footer{padding:0 max(4vw,16px) 48px}
 <header class="top">
 <button class="theme" id="theme" aria-label="Тема">светлая</button>
 <h1>Ончейн</h1>
-<p class="meta">30 токенов BNB Chain · 02.12.2026, 16:35 UTC</p>
+<p class="meta">30 токенов BNB Chain · <span id="stamp">снимок 02.12.2026, 16:35 UTC</span></p>
 <nav class="tabs" id="tabs">
 <a href="#tokens" data-v="tokens">Токены</a>
 <a href="#signals" data-v="signals">Сигналы</a>
@@ -381,7 +381,7 @@ const el=document.getElementById('side0');
 el.innerHTML=`<div class="card tc"><h3>${t}</h3><p class="sub">${esc(m.name)} · <a class="addr" href="https://bscscan.com/token/${esc(m.ca)}" target="_blank" rel="noopener">${sh(m.ca)}</a></p>
 <div class="row"><div><b>${price(m.price)}</b><span>цена</span></div><div><b>${usd(m.mcap)}</b><span>капитализация</span></div><div><b>${usd(m.fdv)}</b><span>FDV</span></div><div><b>${usd(m.vol)}</b><span>объем 24 ч</span></div><div><b>${usd(oi)}</b><span>OI, ${pcs(oi/m.mcap*100)} капы</span></div><div><b>${String(m.fund).replace('.',',')}%</b><span>фандинг</span></div></div>
 ${spark(t)}
-${(()=>{const r=NOW.find(x=>x[0]===t);if(!r)return'';const n=r[1].reduce((a,b)=>a+b,0);return `<h4>Сейчас</h4>${kv('признаков роста',`<span style="${n>=6&&!r[4]?'color:var(--team)':''}">${n} из 10${r[4]?' · стоп':''}</span>`)}<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[2])}</p>`+`<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[3])}</p>`})()}<h4>Группа</h4>${kv('держит',amt(s.group||0)+' '+t+' · '+usd((s.group||0)*m.price))}${kv('доля оборота',pcs(gpc(m)))}${kv('доля в BNB Chain',pcs((s.group||0)/b*100))}
+${(()=>{const r=NOW.find(x=>x[0]===t);if(!r)return'';const n=r[1].reduce((a,b)=>a+b,0);return `<h4>Сейчас</h4>${kv('признаков роста',`<span style="${n>=6&&!r[4]?'color:var(--team)':''}">${n} из 10${r[4]?' · стоп':''}</span>`)}<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[2])}</p>`+`<p class="note" style="margin:6px 0 0;font-family:Inter">${esc(r[3])}</p>`})()}<h4>Группа</h4>${kv('держит',amt(s.group||0)+' '+t+' · '+usd((s.group||0)*m.price))}${kv('доля оборота',pcs(gpc(m)))}${m.g0!=null&&Math.abs(s.group-m.g0)*m.price>=1000?kv('с момента снимка',(s.group>m.g0?'+':'−')+amt(Math.abs(s.group-m.g0))+' '+t+' · '+usd(Math.abs(s.group-m.g0)*m.price)):''}${kv('доля в BNB Chain',pcs((s.group||0)/b*100))}
 <h4>Предложение в BNB Chain</h4><div class="bar" style="height:10px;margin-bottom:8px">${C.map(([k,c])=>`<i style="width:${(s[k]||0)/b*100}%;background:${c}"></i>`).join('')}</div>
 ${C.filter(([k])=>(s[k]||0)/b>0.005).map(([k,c,n])=>kv(`<i class="dot" style="background:${c}"></i>${n}`,pcs((s[k]||0)/b*100))).join('')}
 ${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${kv('холдеров',fmt(m.holdersN))}
@@ -495,6 +495,24 @@ function route(h0){const hp=((typeof h0==='string'&&h0)||location.hash||'#tokens
 document.getElementById('gseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#gseg button').forEach(x=>x.classList.toggle('on',x===b));const c=b.dataset.m==='c';document.getElementById('gwrap').hidden=c;document.getElementById('cwrap').hidden=!c;if(!c)requestAnimationFrame(buildGraph)};
 const thb=document.getElementById('theme');const thl=()=>{thb.textContent=document.documentElement.dataset.theme==='light'?'темная':'светлая'};thl();
 thb.onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){}thl();if(D){renderMkt();tokenCard(tok)}if(view==='graph'&&G.n.length)draw()};
+const SNAP='02.12.2026, 16:35 UTC';
+async function live(){
+const J=async(u,o)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,Object.assign({signal:c.signal},o||{}));if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+const T=D.tokens;let okM=false,okC=false;
+try{const [pi,by,bg]=await Promise.all([J('https://fapi.binance.com/fapi/v1/premiumIndex').catch(()=>[]),J('https://api.bybit.com/v5/market/tickers?category=linear').catch(()=>({})),J('https://api.bitget.com/api/v2/mix/market/tickers?productType=usdt-futures').catch(()=>({}))]);
+const P=Object.fromEntries((Array.isArray(pi)?pi:[]).map(x=>[x.symbol,x])),B=Object.fromEntries(((by.result||{}).list||[]).map(x=>[x.symbol,x])),G=Object.fromEntries((bg.data||[]).map(x=>[x.symbol,x]));
+const ois=await Promise.all(TK.map(t=>P[t+'USDT']?J('https://fapi.binance.com/fapi/v1/openInterest?symbol='+t+'USDT').catch(()=>null):null));
+TK.forEach((t,i)=>{const m=T[t],s=t+'USDT',p=+(P[s]||{}).markPrice||+(B[s]||{}).lastPrice||0;if(!p)return;okM=true;m.price=p;m.mcap=p*m.circ;m.fdv=p*m.max;
+if(P[s]&&P[s].lastFundingRate!=null)m.fund=+(+P[s].lastFundingRate*100).toFixed(4);if(ois[i]&&ois[i].openInterest)m.oi.Binance=Math.round(+ois[i].openInterest*p);if(B[s]&&B[s].openInterestValue)m.oi.Bybit=Math.round(+B[s].openInterestValue);if(G[s]&&G[s].holdingAmount)m.oi.Bitget=Math.round(+G[s].holdingAmount*(+G[s].lastPr||p));
+if(m.series&&m.series.px.length)m.series.px[m.series.px.length-1]=p})}catch(e){}
+try{const A=[...new Set(Object.keys(D.groupAddr).concat(Object.keys(D.extra||{})))];const calls=[];TK.forEach(t=>{calls.push({t,k:'d',data:'0x313ce567'});A.forEach(a=>calls.push({t,k:'b',data:'0x70a08231'+a.slice(2).padStart(64,'0')}))});
+const rpc=async(url)=>{const res=[];for(let i=0;i<calls.length;i+=80){const part=calls.slice(i,i+80);const r=await J(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(part.map((c,j)=>({jsonrpc:'2.0',id:i+j,method:'eth_call',params:[{to:T[c.t].ca,data:c.data},'latest']})))});if(!Array.isArray(r))throw 0;r.forEach(x=>{res[x.id]=x.result})}return res};
+let R=null;for(const u of ['https://bsc-dataseed.binance.org/','https://bsc-rpc.publicnode.com','https://bsc-dataseed1.defibit.io/']){try{R=await rpc(u);break}catch(e){}}
+if(R){const dec={},sum={};calls.forEach((c,i)=>{const v=R[i];if(!v||v==='0x')return;if(c.k==='d')dec[c.t]=Number(BigInt(v));else sum[c.t]=(sum[c.t]||0n)+BigInt(v)});
+TK.forEach(t=>{if(dec[t]==null||sum[t]==null)return;const m=T[t],v=Number(sum[t]/(10n**BigInt(Math.max(0,dec[t]-4))))/1e4;if(m.g0==null)m.g0=m.supply.group||0;const d=v-(m.supply.group||0);m.supply.other=Math.max(0,(m.supply.other||0)-d);m.supply.group=v;okC=true})}}catch(e){}
+if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getElementById('stamp').textContent=(okM?'цены и фьючерсы':'')+(okM&&okC?', ':'')+(okC?'балансы группы':'')+' — '+z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC · переводы и сигналы — снимок '+SNAP;overview_live();}
+}
+function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
 async function boot(){
 const r=await fetch('data.json');const rd=r.body.getReader();const parts=[];let got=0;const L=document.getElementById('load');
 for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;L.textContent=`Загружаю данные… ${(got/1e6).toFixed(1)} МБ`}
@@ -504,6 +522,7 @@ L.hidden=true;document.getElementById('main').hidden=false;
 chips();renderWallets();overview();groupView();timeline();nowSig();excl();renderClusters();renderPatterns();
 const cu=Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Кастоди');walletCard(cu,document.getElementById('side2'),1);
 addEventListener('hashchange',()=>route());route(H0);
+live();setInterval(live,12*3600*1000);
 }
 boot().catch(e=>{document.getElementById('load').textContent='Не удалось загрузить данные: '+e.message});
 }
