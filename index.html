@@ -67,8 +67,6 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--hover)}
 .controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 input,select{font:16px Inter;padding:9px 12px;border:1px solid var(--line2);border-radius:0;background:var(--bg);color:var(--ink);min-height:44px}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
-.pat{border-top:1px solid var(--rule);padding:20px 0;display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:20px}
-.pat h3{font-size:19px}.pat p{margin:0 0 8px;color:var(--ink2)}
 .cl{border:1px solid var(--rule);padding:16px;margin-bottom:-1px;background:var(--bg)}
 .cl h3{font-size:18px;margin-top:6px}.cl .mem{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .cl .mem button{font:12px "JetBrains Mono",monospace;border:1px solid var(--line2);background:var(--bg);color:var(--ink);padding:4px 8px;cursor:pointer;min-height:30px}
@@ -78,7 +76,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:1px solid 
 .note{font-size:12px;color:var(--mute)}
 details summary{cursor:pointer;color:var(--mute);font:12px "JetBrains Mono",monospace}
 .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-@media(max-width:900px){.grid2,.two{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.pat{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.grid2,.two{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
 @media(max-width:600px){table{font-size:12px}th,td{padding:6px 4px}.fig{height:62vh}.tabs{gap:16px}
 .chips{flex-wrap:nowrap;overflow-x:auto;width:auto;scrollbar-width:none}.tabs{scrollbar-width:none}.chips::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
 .top{padding-top:20px}.top h1{font-size:30px}
@@ -89,7 +87,7 @@ main{padding:16px 16px 48px}
 .stack td::before{content:attr(data-l);flex:none;max-width:45%;color:var(--mute);font:11px "JetBrains Mono",monospace;text-align:left}
 .stack td:empty{display:none}.stack td>*{text-align:right}.stack .bar,.stack .meter,.stack .gm{flex:1;min-width:90px}
 .stack td:first-child{font-size:15px;display:block;text-align:left!important}.stack td:first-child::before{display:none}.stack td:first-child>*{text-align:left}
-.cl{padding:12px}.pat{padding:14px 0}
+.cl{padding:12px}
 .card dl{grid-template-columns:minmax(0,1fr)}.card dd{margin-bottom:6px}
 }
 
@@ -354,19 +352,14 @@ const mx=Math.max(...GB.map(x=>x[1]));const row=(x,m)=>`<tr><td>${esc(x[0])}</td
 document.getElementById('gb').innerHTML='<tbody>'+GB.map(x=>row(x,mx)).join('')+'</tbody>';
 const me=Math.max(...GE.map(x=>x[1]));document.getElementById('ge').innerHTML='<tbody>'+GE.map(x=>row(x,me)).join('')+'</tbody>';
 }
-function supply(){
-const T=D.tokens;const C=[['group','var(--coral)'],['team','var(--team)'],['cex','var(--cex)'],['alpha','#f0b90b'],['dex','var(--dex)'],['other','var(--other)'],['outside','var(--out)']];
 const pc=(v,b)=>b?fmt(v/b*100,1).replace('.',',')+'%':'—';
-document.getElementById('sup').innerHTML='<thead><tr><th>Токен</th><th class="n">Макс.</th><th class="n">В обороте</th><th class="n">Не в обороте</th><th class="n">В BNB Chain</th><th>Распределение в BNB Chain</th><th class="n">Группа</th><th class="n">Команда</th><th class="n">Биржи</th><th class="n">Alpha</th><th class="n">Пулы</th><th class="n">Прочие</th><th class="n">Холдеров</th></tr></thead><tbody>'+TK.map(t=>{const m=T[t],s=m.supply,b=m.bsc,p=m.price;const cell=k=>`<td class="n">${pc(s[k]||0,b)}<div class="note">${usd((s[k]||0)*p)}</div></td>`;
-return `<tr><td><b>${t}</b></td><td class="n">${amt(m.max)}</td><td class="n">${amt(m.circ)}<div class="note">${pc(m.circ,m.max)}</div></td><td class="n">${amt(Math.max(0,m.max-m.circ))}<div class="note">${pc(Math.max(0,m.max-m.circ),m.max)}</div></td><td class="n">${amt(b)}<div class="note">${pc(b,m.max)} от макс.</div></td><td><div class="bar" style="height:10px">${C.map(([k,c])=>`<i title="${k}" style="width:${(s[k]||0)/b*100}%;background:${c}"></i>`).join('')}</div></td>${cell('group')}${cell('team')}${cell('cex')}${cell('alpha')}${cell('dex')}<td class="n">${pc((s.other||0)+(s.outside||0),b)}<div class="note">${usd(((s.other||0)+(s.outside||0))*p)}</div></td><td class="n">${fmt(m.holdersN)}</td></tr>`}).join('')+'</tbody>';
-}
 const oiOf=m=>Object.values(m.oi).reduce((a,b)=>a+b,0);
 const gpc=m=>Math.min(100,(m.supply.group||0)/m.circ*100);
 const pcs=v=>fmt(v,v<10?1:0).replace('.',',')+'%';
 function overview(){
 const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0);
 const totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);
-document.getElementById('kpis').innerHTML=[[fmt(Object.keys(D.wallets).length),'кошельков в топ-200'],[fmt(TK.reduce((s,t)=>s+T[t].nTx,0)),'переводов'],[usd(gUsd),'у группы в этих токенах'],[usd(totOI),'открытый интерес']].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+document.getElementById('kpis').innerHTML=[[fmt(D.nW),'кошельков в топ-200'],[fmt(TK.reduce((s,t)=>s+T[t].nTx,0)),'переводов'],[usd(gUsd),'у группы в этих токенах'],[usd(totOI),'открытый интерес']].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
 renderMkt();
 document.getElementById('mkt').onclick=e=>{const h=e.target.closest('th[data-k]');if(h){const k=h.dataset.k;srt=srt.k===k?{k,d:-srt.d}:{k,d:k==='t'?1:-1};renderMkt();return}const r=e.target.closest('tr[data-t]');if(r)tokenCard(r.dataset.t,true)};
 tokenCard('UAI');
@@ -398,9 +391,12 @@ ${pats.length?`<h4>Паттерны</h4>${pats.map(p=>`<div class="kv"><button c
 el.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{go('signals');setTimeout(()=>{const d=document.querySelectorAll('#pats details')[+x.dataset.p];d.open=true;d.scrollIntoView({block:'start'})},50)});
 setHash();if(scroll&&innerWidth<900)el.scrollIntoView({behavior:'smooth'});
 }
+let WL=false;const DET={};function loadDet(a){const c=a[2];if(!DET[c])DET[c]=fetch(BASE+'d/'+c+'.json'+VQ).then(r=>r.json()).then(j=>{for(const x in j){const w=D.wallets[x];if(!w)continue;for(const t in j[x])if(w.toks[t])Object.assign(w.toks[t],j[x][t])}});return DET[c].then(()=>{for(const x in D.wallets)if(x[2]===c)D.wallets[x]._d=1})}
 function walletCard(a,el,silent){
 if(!silent){curW=a;setHash()}
-const w=D.wallets[a];el=el||document.getElementById(view==='graph'?'side1':'side2');
+const w=D.wallets[a];el=el||document.getElementById(view==='graph'?'side1':'side2');el.dataset.cur=a;
+if(!WL){el.innerHTML='<div class="card"><p class="note">Загружаю кошельки…</p></div>';return}
+if(w&&!w._d)loadDet(a).then(()=>{if(el.dataset.cur===a)walletCard(a,el,1)}).catch(()=>{});
 if(!w){el.innerHTML=`<div class="card"><h3>${esc(sh(a))}</h3><p class="sub addr">${esc(a)}</p><p>Адрес не входит в топ-200 ни одного из 30 токенов.</p><a href="https://bscscan.com/address/${esc(a)}" target="_blank" rel="noopener">Открыть в BscScan</a></div>`;return}
 const p=w.p;const cl=D.clusters.filter(c=>c.members.includes(a)||c.hub===a);
 const toks=Object.entries(w.toks);
@@ -410,8 +406,8 @@ ${toks.map(([t])=>`<span class="tag ${catOf(w,t)==='group'||catOf(w,t)==='linked
 <div class="scroll"><table><thead><tr><th>Токен</th><th class="n">№</th><th class="n">Баланс</th><th class="n">$</th><th class="n">Переводов</th></tr></thead><tbody>${toks.map(([t,r])=>`<tr><td>${t}</td><td class="n">${r.r}</td><td class="n">${amt(r.amt)}</td><td class="n">${usd(r.usd)}</td><td class="n">${r.ntxTok}${r.full200?'+':''}</td></tr>`).join('')}</tbody></table></div>
 ${toks.map(([t,r])=>{const gf=Object.entries(r.gf||{});return (gf.length?`<p style="margin:16px 0 6px"><b>${t}: обмен с группой</b></p>${gf.map(([g,v])=>`<div class="note">${esc(g)}: получил ${amt(v.inn)}, отправил ${amt(v.out)} · ${esc(v.first.slice(0,10))} — ${esc(v.last.slice(0,10))}</div>`).join('')}`:'')+(r.cp&&r.cp.length?`<p style="margin:16px 0 6px"><b>${t}: главные контрагенты</b></p>${r.cp.slice(0,5).map(c=>`<div class="note"><button class="lnk" data-a="${esc(c[0])}">${esc(c[4]||c[3]||sh(c[0]))}</button> · ${c[1]} перев. · ${amt(c[2])}</div>`).join('')}`:'')}).join('')}
 ${cl.length?`<p style="margin:16px 0 6px"><b>Кластеры</b></p>${cl.map(c=>`<div class="note"><span class="tag ${c.strength}">${c.strength==='strong'?'сильный':c.strength==='medium'?'средний':'слабый'}</span>${esc(c.label)}</div>`).join('')}`:''}
-${toks.map(([t,r])=>r.recent&&r.recent.length?`<details style="margin-top:12px"><summary>${t}: последние переводы</summary><div class="scroll"><table><tbody>${r.recent.map(x=>`<tr><td class="note">${esc(x[0].slice(0,10))}</td><td>${x[2]===a?'←':'→'} <button class="lnk" data-a="${esc(x[2]===a?x[1]:x[2])}">${esc(nameOf(x[2]===a?x[1]:x[2]))}</button></td><td class="n">${amt(x[3])}</td></tr>`).join('')}</tbody></table></div></details>`:'').join('')}
-<p style="margin-top:12px"><a href="https://bscscan.com/address/${esc(a)}" target="_blank" rel="noopener">Открыть в BscScan</a></p></div>`;
+${toks.map(([t,r])=>r.recent&&r.recent.length?`<details style="margin-top:12px"><summary>${t}: последние переводы</summary><div class="scroll"><table><tbody>${r.recent.map(x=>`<tr><td class="note">${esc(x[0])}</td><td>${x[2]===a?'←':'→'} <button class="lnk" data-a="${esc(x[2]===a?x[1]:x[2])}">${esc(nameOf(x[2]===a?x[1]:x[2]))}</button></td><td class="n">${amt(x[3])}</td></tr>`).join('')}</tbody></table></div></details>`:'').join('')}
+${w._d?'':'<p class="note" style="margin-top:12px">Загружаю переводы…</p>'}<p style="margin-top:12px"><a href="https://bscscan.com/address/${esc(a)}" target="_blank" rel="noopener">Открыть в BscScan</a></p></div>`;
 el.querySelectorAll('.lnk').forEach(b=>b.onclick=()=>walletCard(b.dataset.a,el));
 }
 function nameOf(a){if(!a)return'—';if(D.groupAddr[a])return D.groupAddr[a];if(D.extra[a])return D.extra[a];const w=D.wallets[a];return w&&(w.g||w.l)?w.g||w.l:sh(a)}
@@ -425,7 +421,7 @@ rows.sort((a,b)=>fc==='multi'||q?(q&&(!!b.toks[tok]-!!a.toks[tok]))||Object.keys
 WROWS=rows;
 const lim=rows.slice(0,300);
 document.getElementById('wt').innerHTML=`<thead><tr><th class="n">№</th><th>Кошелек</th><th>Категория</th><th class="n">${tok}</th><th class="n">Доля</th><th>Токены</th><th class="n">Газ от</th></tr></thead><tbody>`+lim.map(w=>{const r=w.toks[tok];const c=catOf(w,tok);return `<tr class="click" data-a="${esc(w.a)}"><td class="n">${r?r.r:'—'}</td><td><b>${esc(w.g||w.l||sh(w.a))}</b><div class="note addr">${esc(sh(w.a))}</div></td><td><span class="tag ${c==='group'||c==='linked'?'group':c==='team'?'team':''}">${CATN[c]}</span></td><td class="n">${r?amt(r.amt):'—'}</td><td class="n">${r?fmt(r.pct,2).replace('.',',')+'%':'—'}</td><td>${Object.keys(w.toks).join(', ')}</td><td class="n note">${esc((w.p.fund||'').slice(0,22))}</td></tr>`}).join('')+'</tbody>';
-document.getElementById('wnote').textContent=(q?'Поиск по всем 30 токенам. ':'')+(rows.length>300?`Показаны 300 из ${rows.length}. Уточните поиск.`:`${rows.length} кошельков.`);
+document.getElementById('wnote').textContent=!WL?'Загружаю кошельки…':(q?'Поиск по всем 30 токенам. ':'')+(rows.length>300?`Показаны 300 из ${rows.length}. Уточните поиск.`:`${rows.length} кошельков.`);
 }
 document.getElementById('wt').onclick=e=>{const r=e.target.closest('tr[data-a]');if(r)walletCard(r.dataset.a,document.getElementById('side2'))};
 document.getElementById('q').oninput=renderWallets;document.getElementById('fc').onchange=renderWallets;
@@ -527,16 +523,18 @@ TK.forEach(t=>{if(dec[t]==null||sum[t]==null)return;const m=T[t],v=Number(sum[t]
 if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getElementById('stamp').textContent=(okM?'цены и фьючерсы':'')+(okM&&okC?', ':'')+(okC?'балансы группы':'')+' — '+z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC · переводы и сигналы — снимок '+SNAP;overview_live();}
 }
 function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
+const BASE=PM?'/':'',VQ=PM?'?v='+SNAP.replace(/\D/g,''):'';
 async function boot(){
-const r=await fetch(PM?'/data.json?v='+SNAP.replace(/\D/g,''):'data.json');const rd=r.body.getReader();const parts=[];let got=0;const L=document.getElementById('load');
-for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;L.textContent=`Загружаю данные… ${(got/1e6).toFixed(1)} МБ`}
-const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
-D=JSON.parse(new TextDecoder().decode(buf));
-L.hidden=true;document.getElementById('main').hidden=false;
-chips();renderWallets();overview();groupView();timeline();nowSig();btView();excl();renderClusters();renderPatterns();
-const cu=Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Кастоди');walletCard(cu,document.getElementById('side2'),1);
+D=await (await fetch(BASE+'core.json'+VQ)).json();Object.assign(D,{wallets:{},edges:[],hubs:[],clusters:[],multi:[]});
+document.getElementById('load').hidden=true;document.getElementById('main').hidden=false;
+chips();overview();groupView();timeline();nowSig();btView();excl();renderPatterns();renderWallets();
 addEventListener('hashchange',()=>route());addEventListener('popstate',()=>route());if(PM)document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();go(a.getAttribute('href').slice(1))}});route(H0);
 live();setInterval(live,12*3600*1000);
+Object.assign(D,await (await fetch(BASE+'wallets.json'+VQ)).json());WL=true;
+renderWallets();renderClusters();renderPatterns();
+const cu=Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Кастоди');
+if(curW)walletCard(curW,document.getElementById(view==='graph'?'side1':'side2'),1);else walletCard(cu,document.getElementById('side2'),1);
+if(view==='graph'){document.getElementById('side1').innerHTML='';route()}
 }
 boot().catch(e=>{document.getElementById('load').textContent='Не удалось загрузить данные: '+e.message});
 }
