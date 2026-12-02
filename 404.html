@@ -43,7 +43,7 @@ main{padding:24px max(4vw,16px) 56px}
 table{border-collapse:collapse;width:100%;background:var(--bg)}
 th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
 th{font-size:11px;color:var(--mute);font-weight:400}
-tr.grp td{padding:22px 10px 8px;border-bottom:1px solid var(--line2,var(--rule));font-size:14px}.stack tr.grp td{display:block!important;text-align:left!important}.stack tr.grp td::before{display:none}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}th.n{font-size:11px}#mkt td{vertical-align:middle}#mkt td:first-child{font-size:14px}.gm{display:flex;align-items:center;gap:10px}.gm .meter{flex:1;min-width:60px}.gm span{flex:none;width:5ch;text-align:right}.lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0 12px}.lrow .legend{margin:0}.lrow .csv{float:none;margin:0;flex:none}
+tr.grp td{padding:22px 10px 8px;border-bottom:1px solid var(--line2,var(--rule));font-size:14px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}th.n{font-size:11px}#mkt td{vertical-align:middle}#mkt td:first-child{font-size:14px}.gm{display:flex;align-items:center;gap:10px}.gm .meter{flex:1;min-width:60px}.gm span{flex:none;width:5ch;text-align:right}.lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0 12px}.lrow .legend{margin:0}.lrow .csv{float:none;margin:0;flex:none}
 tr.click{cursor:pointer}tr.click:hover{background:var(--hover)}
 .bar{display:flex;height:6px;overflow:hidden;min-width:140px;background:var(--track)}
 .bar i{display:block;height:100%}
@@ -86,7 +86,7 @@ main{padding:16px 16px 48px}
 .stack td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:0;padding:3px 0;text-align:right!important;white-space:normal}
 .stack td::before{content:attr(data-l);flex:none;max-width:45%;color:var(--mute);font:11px "JetBrains Mono",monospace;text-align:left}
 .stack td:empty{display:none}.stack td>*{text-align:right}.stack .bar,.stack .meter,.stack .gm{flex:1;min-width:90px}
-.stack td:first-child{font-size:15px;display:block;text-align:left!important}.stack td:first-child::before{display:none}.stack td:first-child>*{text-align:left}
+.stack td:first-child{font-size:15px;display:block;text-align:left!important}.stack td:first-child::before{display:none}.stack tr.grp{border-bottom:0!important;padding:14px 0 0!important}.stack tr.grp td{display:block!important;text-align:left!important}.stack tr.grp td::before{display:none}.stack td:first-child>*{text-align:left}
 .cl{padding:12px}
 .card dl{grid-template-columns:minmax(0,1fr)}.card dd{margin-bottom:6px}
 }
@@ -527,7 +527,7 @@ TK.forEach(t=>{if(dec[t]==null||sum[t]==null)return;const m=T[t],v=Number(sum[t]
 if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getElementById('stamp').textContent=(okM?'цены и фьючерсы':'')+(okM&&okC?', ':'')+(okC?'балансы группы':'')+' — '+z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC · переводы и сигналы — снимок '+SNAP;overview_live();}
 }
 function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
-const BUILD='1796239731';const BASE=PM?'/':'',VQ=PM?'?v='+BUILD:'';
+const BUILD='1796239806';const BASE=PM?'/':'',VQ=PM?'?v='+BUILD:'';
 async function boot(){
 D=await (await fetch(BASE+'core.json'+VQ)).json();Object.assign(D,{wallets:{},edges:[],hubs:[],clusters:[],multi:[]});
 document.getElementById('load').hidden=true;document.getElementById('main').hidden=false;
