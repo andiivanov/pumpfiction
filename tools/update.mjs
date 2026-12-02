@@ -69,14 +69,16 @@ async function readRepo() {
   const j = async f => JSON.parse(await fs.readFile(f, 'utf8'));
   const core = await j('core.json'), W = await j('wallets.json'), det = {};
   for (const c of SHARDS) det[c] = await j(`d/${c}.json`);
-  return { core, W, det, src: 'repo' };
+  const radar = await j('radar.json').catch(() => ({ ts: 0, n: 0, dec: {}, rows: [] })), journal = await j('journal.json').catch(() => ({ t: [], k: {} }));
+  return { core, W, det, radar, journal, src: 'repo' };
 }
 async function readSite() {
   const q = '?nc=' + Date.now();
   const core = await jfetch(SITE + 'core.json' + q);
   const W = await jfetch(SITE + 'wallets.json' + q, {}, 120000), det = {};
   for (const c of SHARDS) det[c] = await jfetch(SITE + `d/${c}.json` + q, {}, 60000);
-  return { core, W, det, src: 'site' };
+  const radar = await jfetch(SITE + 'radar.json' + q).catch(() => ({ ts: 0, n: 0, dec: {}, rows: [] })), journal = await jfetch(SITE + 'journal.json' + q).catch(() => ({ t: [], k: {} }));
+  return { core, W, det, radar, journal, src: 'site' };
 }
 async function loadState() {
   const repo = await readRepo();
@@ -86,6 +88,11 @@ async function loadState() {
     if (head.snap && head.seed === repo.core.seed && head.snap.block > repo.core.snap.block) { const s = await readSite(); log('state: live site, block', s.core.snap.block); return s; }
   } catch (e) { log('site state unavailable:', e.message); }
   log('state: repo, block', repo.core.snap.block);
+  // the journal and the radar always continue from the live site when it has the longer history
+  try {
+    const q = '?nc=' + Date.now(), j = await jfetch(SITE + 'journal.json' + q), last = x => (x.t && x.t.length ? x.t[x.t.length - 1] : 0);
+    if (last(j) > last(repo.journal)) { repo.journal = j; repo.radar = await jfetch(SITE + 'radar.json' + q).catch(() => repo.radar); log('journal: live site,', j.t.length, 'points'); }
+  } catch (e) { }
   return repo;
 }
 
@@ -209,6 +216,88 @@ async function update(S) {
   return { logs: total, kept: kept.length, from, to, nulls };
 }
 
+
+// ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
+const net = {
+  async cg(pathq) {
+    let err;
+    for (let i = 0; i < 5; i++) {
+      try { return await jfetch('https://api.coingecko.com/api/v3' + pathq, { headers: { accept: 'application/json', 'user-agent': 'pumpfiction-updater' } }, 90000); }
+      catch (e) { err = e; await sleep(6000 * (i + 1)); }
+    }
+    throw new Error('coingecko ' + pathq.slice(0, 40) + ': ' + err.message);
+  },
+};
+const JMAX = 400;
+async function radar(S) {
+  const { core } = S, GA = [...Object.keys(core.groupAddr), ...Object.keys(core.extra || {})];
+  const ex = await net.cg('/derivatives/exchanges/binance_futures?include_tickers=unexpired');
+  const list = await net.cg('/coins/list?include_platform=true');
+  const byId = new Map(list.map(x => [x.id, x])), c2id = new Map();
+  for (const x of list) { const c = x.platforms && x.platforms['binance-smart-chain']; if (c) c2id.set(c.toLowerCase(), x.id); }
+  const U = new Map();
+  for (const t of ex.tickers || []) {
+    if (t.contract_type !== 'perpetual' || t.target !== 'USDT' || !t.coin_id) continue;
+    const c = byId.get(t.coin_id), ca = c && c.platforms && c.platforms['binance-smart-chain'];
+    if (!ca || !/^0x[0-9a-fA-F]{40}$/.test(ca)) continue;
+    const u = U.get(t.coin_id) || { id: t.coin_id, s: String(c.symbol || t.base).toUpperCase(), b: t.symbol, ca: ca.toLowerCase(), oi: 0 };
+    u.oi += +t.open_interest_usd || 0; U.set(t.coin_id, u);
+  }
+  const deep = new Map();
+  for (const [k, t] of Object.entries(core.tokens)) {
+    const ca = t.ca.toLowerCase(), id = c2id.get(ca); deep.set(ca, k);
+    if (id) { const u = U.get(id) || { id, b: null, ca, oi: 0 }; u.s = k; u.ca = ca; U.set(id, u); }
+  }
+  const toks = [...U.values()], dec = S.radar.dec || {};
+  const need = toks.filter(t => dec[t.ca] == null);
+  if (need.length) { const r = await chain.multicall(need.map(t => ({ to: t.ca, data: '0x313ce567' }))); need.forEach((t, i) => { if (r[i] != null) dec[t.ca] = Number(BigInt(r[i])); }); }
+  const live = toks.filter(t => dec[t.ca] != null);
+  const res = await chain.multicall(live.flatMap(t => GA.map(a => ({ to: t.ca, data: '0x70a08231' + a.slice(2).padStart(64, '0') }))));
+  live.forEach((t, i) => { let b = 0; GA.forEach((a, j) => { const v = res[i * GA.length + j]; if (v != null) b += Number(BigInt(v)) / 10 ** dec[t.ca]; }); t.bal = b; });
+  const mk = new Map();
+  for (let i = 0; i < live.length; i += 120) {
+    const ids = live.slice(i, i + 120).map(t => t.id).join(',');
+    for (const x of await net.cg('/coins/markets?vs_currency=usd&per_page=250&price_change_percentage=7d,30d&ids=' + encodeURIComponent(ids))) mk.set(x.id, x);
+    await sleep(2500);
+  }
+  const g = (v, d = 4) => v == null || !isFinite(v) ? null : +(+v).toPrecision(d);
+  const rows = [];
+  for (const t of live) {
+    const m = mk.get(t.id); if (!m || !(m.current_price > 0)) continue;
+    const k = deep.get(t.ca), dt = k && core.tokens[k];
+    const p = m.current_price, circ = dt ? dt.circ : (m.circulating_supply || 0), mx = dt ? dt.max : (m.max_supply || m.total_supply || 0);
+    const bal = dt ? (dt.supply.group || 0) : t.bal;
+    const row = { s: t.s, id: t.id, b: t.b, ca: t.ca, deep: k ? 1 : 0, name: m.name, bal: g(bal, 8), p: g(p, 6), circ: g(circ, 8), mx: g(mx, 8), d7: g(m.price_change_percentage_7d_in_currency), d30: g(m.price_change_percentage_30d_in_currency), oi: Math.round(t.oi) };
+    if (k || bal * p >= 20000) rows.push(row);
+  }
+  const seen = new Set(); const out = [];
+  for (const r of rows.sort((a, b) => b.deep - a.deep || b.bal * b.p - a.bal * a.p)) { if (seen.has(r.s)) continue; seen.add(r.s); out.push(r); }
+  S.radar = { ts: core.snap.ts, n: toks.length, dec, rows: out };
+  return out;
+}
+function journal(S, rows) {
+  const J = S.journal, { core } = S, ts = core.snap.ts, n = J.t.length;
+  if (n && ts - J.t[n - 1] < 3 * 3600) return 0;              // at most one point per 3 hours
+  const at = ts - 14 * 86400; let i0 = -1; for (let i = 0; i < n; i++) if (J.t[i] >= at) { i0 = i; break; }
+  if (i0 >= 0 && ts - J.t[i0] < 2 * 86400) i0 = -1;            // need at least two days of history
+  J.t.push(ts); const done = new Set();
+  for (const r of rows) {
+    if (!(r.deep || r.bal * r.p >= 50000)) continue;
+    const e = J.k[r.s] ??= { b: Array(n).fill(null), p: Array(n).fill(null), s: ' '.repeat(n) };
+    let net = null;
+    if (r.deep) { const F = core.tokens[r.s].flow, td = Math.floor(ts / 86400); let q = 0; for (let d = td - 13; d <= td; d++) { const x = F.r[d - F.d0]; if (x) q += x[0] - x[1]; } net = q * r.p; }
+    else if (i0 >= 0 && e.b[i0] != null) net = (r.bal - e.b[i0]) * r.p;
+    const sh = r.circ ? r.bal / r.circ * 100 : 0, fl = r.mx ? r.circ / r.mx * 100 : 100;
+    const st = net != null && -net >= 250000 ? 's' : r.d30 != null && r.d30 >= 20 ? 'r' : sh >= 5 && fl <= 25 ? 'e' : 'n';
+    e.b.push(r.bal); e.p.push(r.p); e.s += st; done.add(r.s);
+  }
+  for (const [k, e] of Object.entries(J.k)) if (!done.has(k)) { e.b.push(null); e.p.push(null); e.s += ' '; }
+  const cut = J.t.length - JMAX;
+  if (cut > 0) { J.t.splice(0, cut); for (const e of Object.values(J.k)) { e.b.splice(0, cut); e.p.splice(0, cut); e.s = e.s.slice(cut); } }
+  for (const [k, e] of Object.entries(J.k)) if (!e.s.trim()) delete J.k[k];
+  return done.size;
+}
+
 async function ensureDecimals(core) {
   const TK = Object.keys(core.tokens).filter(k => core.tokens[k].dec == null); if (!TK.length) return;
   const res = await chain.multicall(TK.map(k => ({ to: core.tokens[k].ca, data: '0x313ce567' })));
@@ -222,7 +311,7 @@ async function writeSite(S) {
   html = html.replace(/const BUILD='\d*';/, `const BUILD='${Math.floor(Date.now() / 1000)}';`);
   await w('index.html', html); await w('404.html', html);
   for (const f of ['robots.txt', 'CNAME', '.nojekyll']) { try { await fs.copyFile(f, path.join(OUT, f)); } catch (e) { } }
-  await w('core.json', S.core); await w('wallets.json', S.W);
+  await w('core.json', S.core); await w('wallets.json', S.W); await w('radar.json', S.radar); await w('journal.json', S.journal);
   for (const c of SHARDS) await w(`d/${c}.json`, S.det[c]);
 }
 
@@ -253,9 +342,16 @@ function useMock(S) {
     }
     return out;
   };
+  net.cg = async q => {
+    const k0 = ks[0], k1 = ks[1];
+    if (q.startsWith('/derivatives')) return { tickers: [{ contract_type: 'perpetual', target: 'USDT', coin_id: 'c0', symbol: k0 + 'USDT', base: k0, open_interest_usd: 5e6 }, { contract_type: 'perpetual', target: 'USDT', coin_id: 'cx', symbol: 'NEWUSDT', base: 'NEW', open_interest_usd: 1e6 }] };
+    if (q.startsWith('/coins/list')) return [{ id: 'c0', symbol: k0.toLowerCase(), platforms: { 'binance-smart-chain': T[k0].ca } }, { id: 'c1', symbol: k1.toLowerCase(), platforms: { 'binance-smart-chain': T[k1].ca } }, { id: 'cx', symbol: 'new', platforms: { 'binance-smart-chain': '0x' + '9'.repeat(40) } }];
+    return [{ id: 'c0', name: 'Zero', current_price: T[k0].price, circulating_supply: 1, price_change_percentage_30d_in_currency: 5 }, { id: 'c1', name: 'One', current_price: T[k1].price }, { id: 'cx', name: 'Newcoin', current_price: 2, circulating_supply: 1e6, max_supply: 1e7, price_change_percentage_30d_in_currency: -3 }];
+  };
   chain.multicall = async calls => calls.map(c => {
     if (c.data.startsWith('0x313ce567')) return '0x' + pad(18);
     const k = ks.find(x => T[x].ca.toLowerCase() === c.to.toLowerCase()), a = '0x' + c.data.slice(34), r = W[a] && W[a].toks[k];
+    if (!k) return '0x' + (5000n * 10n ** 18n).toString(16).padStart(64, '0');
     const v = r ? r.amt : 1; return '0x' + (BigInt(Math.round(v * 1000)) * 10n ** BigInt(T[k].dec - 3)).toString(16).padStart(64, '0');
   });
 }
@@ -267,14 +363,16 @@ let info = null, failed = null;
 try {
   if (MOCK) { for (const t of Object.values(S.core.tokens)) t.dec ??= 18; useMock(S); }
   await ensureDecimals(S.core);
-  const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det });
+  const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det, radar: S.radar, journal: S.journal });
   try { info = await update(S); validate(S, n0); }
   catch (e) { Object.assign(S, JSON.parse(backup)); throw e; }
+  try { const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
+  catch (e) { info.radarErr = e.message; log('RADAR FAILED:', e.stack || e.message); }
 } catch (e) { failed = e; log('UPDATE FAILED:', e.stack || e.message); }
 if (failed && process.env.GITHUB_EVENT_NAME !== 'push') { process.exitCode = 1; }
 else {
   await writeSite(S);
-  const line = failed ? `Данные не обновлены (${failed.message}), сайт собран на прежнем снимке ${S.core.snap.block}.` : `Снимок ${S.core.snap.block} (${new Date(S.core.snap.ts * 1000).toISOString().slice(0, 16)} UTC), блоки ${info.from}–${info.to}, переводов ${info.logs}, учтено ${info.kept}.`;
+  const line = failed ? `Данные не обновлены (${failed.message}), сайт собран на прежнем снимке ${S.core.snap.block}.` : `Снимок ${S.core.snap.block} (${new Date(S.core.snap.ts * 1000).toISOString().slice(0, 16)} UTC), блоки ${info.from}–${info.to}, переводов ${info.logs}, учтено ${info.kept}. Радар: ${info.radarErr ? 'не обновлен (' + info.radarErr + ')' : info.radar + ' токенов, журнал +' + info.journal}.`;
   log(line);
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, line + '\n');
 }
