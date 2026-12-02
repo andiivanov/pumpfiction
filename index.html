@@ -523,7 +523,7 @@ TK.forEach(t=>{if(dec[t]==null||sum[t]==null)return;const m=T[t],v=Number(sum[t]
 if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');document.getElementById('stamp').textContent=(okM?'цены и фьючерсы':'')+(okM&&okC?', ':'')+(okC?'балансы группы':'')+' — '+z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC · переводы и сигналы — снимок '+SNAP;overview_live();}
 }
 function overview_live(){const keep=tok;const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0),totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);const k=document.querySelectorAll('#kpis .kpi b');if(k[2])k[2].textContent=usd(gUsd);if(k[3])k[3].textContent=usd(totOI);renderMkt();tokenCard(keep);nowSig()}
-const BASE=PM?'/':'',VQ=PM?'?v='+SNAP.replace(/\D/g,''):'';
+const BUILD='1796239164';const BASE=PM?'/':'',VQ=PM?'?v='+BUILD:'';
 async function boot(){
 D=await (await fetch(BASE+'core.json'+VQ)).json();Object.assign(D,{wallets:{},edges:[],hubs:[],clusters:[],multi:[]});
 document.getElementById('load').hidden=true;document.getElementById('main').hidden=false;
