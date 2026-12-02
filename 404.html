@@ -216,7 +216,7 @@ footer{padding:0 max(4vw,16px) 48px}
 <tr><td><b>Группа выводит на рынок</b></td><td>за 14 дней с ее кошельков ушло наружу на $250 000 больше, чем пришло; переводы между своими адресами не считаются</td></tr>
 <tr><td><b>Профиля нет</b></td><td>все остальные</td></tr>
 </tbody></table>
-<p class="note" style="font-family:Inter;max-width:80ch;margin-top:12px">Радар — все токены с перпом на Binance, которые лежат на кошельках группы в BNB Chain; в таблицу попадают позиции от $100 000. Кошельки по ним не разобраны, поток группы считается по изменению баланса. Счет и этапы считаются при открытии страницы на текущем рынке. Переводы и балансы обновляются каждые 12 часов. Веса подобраны на 55 днях и 30 токенах; это совпадение признаков, а не прогноз.</p>
+<p class="note" style="font-family:Inter;max-width:80ch;margin-top:12px">Счет и этапы считаются при открытии страницы на текущем рынке. Переводы и балансы обновляются каждые 12 часов. Веса подобраны на 55 днях и 30 токенах; это совпадение признаков, а не прогноз.</p>
 <h3 style="font-size:15px;margin:24px 0 8px">Данные и отбор</h3>
 <ul class="chk" style="max-width:80ch">
 <li>топ-200 холдеров каждого токена и до 200 последних переводов каждого холдера, BscScan</li>
@@ -344,13 +344,13 @@ const me=Math.max(...GE.map(x=>x[1]));document.getElementById('ge').innerHTML='<
 const pc=(v,b)=>b?fmt(v/b*100,1).replace('.',',')+'%':'—';
 const oiOf=m=>Object.values(m.oi).reduce((a,b)=>a+b,0);const tokOf=k=>D.tokens[k]||LT[k];
 function jnet(k,m){const J=D.journal,e=J&&J.k&&J.k[k];if(!e||!J.t.length)return null;const n=J.t.length,ts=J.t[n-1],at=ts-14*86400;let i0=-1;for(let i=0;i<n;i++)if(J.t[i]>=at&&e.b[i]!=null){i0=i;break}if(i0<0||ts-J.t[i0]<2*86400)return null;return ((m.supply.group||0)-e.b[i0])*m.price}
-function mkLight(){LT={};for(const r of (D.radar&&D.radar.rows)||[]){if(r.deep||D.tokens[r.s]||!(r.circ>0)||r.bal*r.p<1e5)continue;LT[r.s]={light:1,name:r.name||r.s,ca:r.ca,b:r.b,id:r.id,price:r.p,circ:r.circ,max:r.mx||r.circ,mcap:r.p*r.circ,supply:{group:r.bal},oi:{Binance:r.oi||0},mk:{d7:r.d7,d30:r.d30}}}LK=Object.keys(LT)}
+function mkLight(){LT={};LK=[];return;for(const r of (D.radar&&D.radar.rows)||[]){if(r.deep||D.tokens[r.s]||!(r.circ>0)||r.bal*r.p<1e5)continue;LT[r.s]={light:1,name:r.name||r.s,ca:r.ca,b:r.b,id:r.id,price:r.p,circ:r.circ,max:r.mx||r.circ,mcap:r.p*r.circ,supply:{group:r.bal},oi:{Binance:r.oi||0},mk:{d7:r.d7,d30:r.d30}}}LK=Object.keys(LT)}
 const gpc=m=>Math.min(100,(m.supply.group||0)/m.circ*100);
 const pcs=v=>fmt(v,v<10?1:0).replace('.',',')+'%';
 function overview(){
 const T=D.tokens;const gUsd=TK.reduce((s,t)=>s+(T[t].supply.group||0)*T[t].price,0);
 const totOI=TK.reduce((s,t)=>s+oiOf(T[t]),0);
-document.getElementById('kpis').innerHTML=[[fmt(TK.length+LK.length),'токенов с позицией группы'],[fmt(TK.length),'разобрано по кошелькам'],[usd(gUsd),'у группы в разобранных'],[usd(totOI),'открытый интерес в них']].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+document.getElementById('kpis').innerHTML=[[fmt(TK.length),'токенов BNB Chain'],[fmt(D.nW),'кошельков'],[usd(gUsd),'у группы в этих токенах'],[usd(totOI),'открытый интерес']].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
 document.getElementById('now').onclick=e=>{const h=e.target.closest('th[data-k]');if(h){const k=h.dataset.k;srt=srt.k===k?(srt.d<0?{k,d:1}:{k:null,d:-1}):{k,d:-1};nowSig();return}const g=e.target.closest('tr.grp[data-g]');if(g&&g.dataset.g==='none'){openNone=!openNone;nowSig();return}const r=e.target.closest('tr[data-t]');if(r)tokenCard(r.dataset.t,true)};
 document.getElementById('sseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sflt=b.dataset.f;nowSig()};
 tokenCard(DEF);
@@ -358,7 +358,7 @@ tokenCard(DEF);
 function renderMkt(){nowSig()}
 function journalView(){const J=D.journal,el=document.getElementById('jr');if(!J||!J.t.length){el.innerHTML='<tbody><tr><td class="note">Журнал пока пуст.</td></tr></tbody>';return}
 const n=J.t.length,N={e:'ранний профиль',r:'в росте',s:'выводит на рынок',n:'профиля нет'},ev=[],dm=t=>{const d=new Date(t*1e3),z=x=>String(x).padStart(2,'0');return z(d.getUTCDate())+'.'+z(d.getUTCMonth()+1)};
-for(const [k,e] of Object.entries(J.k)){let prev=null;for(let i=0;i<n;i++){const c=e.s[i];if(!c||c===' ')continue;if(prev&&c!==prev.c&&(i===n-1||e.s[i+1]===c)){let mx=0,lp=null;for(let j=i;j<n;j++)if(e.p[j]!=null){mx=Math.max(mx,e.p[j]);lp=e.p[j]}const m=tokOf(k);if(m)lp=m.price;ev.push({t:J.t[i],k,a:prev.c,b:c,p:e.p[i],mx:Math.max(mx,lp||0),lp})}if(!prev||c!==prev.c){if(i===n-1||e.s[i+1]===c||!prev)prev={c,i}}}}
+for(const [k,e] of Object.entries(J.k)){if(!D.tokens[k])continue;let prev=null;for(let i=0;i<n;i++){const c=e.s[i];if(!c||c===' ')continue;if(prev&&c!==prev.c&&(i===n-1||e.s[i+1]===c)){let mx=0,lp=null;for(let j=i;j<n;j++)if(e.p[j]!=null){mx=Math.max(mx,e.p[j]);lp=e.p[j]}const m=tokOf(k);if(m)lp=m.price;ev.push({t:J.t[i],k,a:prev.c,b:c,p:e.p[i],mx:Math.max(mx,lp||0),lp})}if(!prev||c!==prev.c){if(i===n-1||e.s[i+1]===c||!prev)prev={c,i}}}}
 ev.sort((a,b)=>b.t-a.t);const pc=(a,b)=>a&&b?sg((b/a-1)*100):'—';
 el.innerHTML='<thead><tr><th>Дата</th><th>Токен</th><th>Было</th><th>Стало</th><th class="n">Макс. после</th><th class="n">Сейчас</th></tr></thead><tbody>'+ev.slice(0,80).map(x=>`<tr class="click" data-t="${x.k}"><td class="mono" style="font-size:12px">${dm(x.t)}</td><td><b>${x.k}</b></td><td class="note" style="font-family:Inter">${N[x.a]}</td><td style="${x.b==='e'||x.b==='r'?'color:var(--team)':x.b==='s'?'color:var(--coral)':''}">${N[x.b]}</td><td class="n">${pc(x.p,x.mx)}</td><td class="n">${pc(x.p,x.lp)}</td></tr>`).join('')+'</tbody>';
 el.onclick=e=>{const r=e.target.closest('tr[data-t]');if(r&&tokOf(r.dataset.t)){go('signals');tokenCard(r.dataset.t)}}}
