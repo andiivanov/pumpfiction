@@ -127,16 +127,16 @@ body{font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:
 h1,h2,h3,.kpi b,.tc .row b,.sig summary b{font-family:var(--sans)!important;letter-spacing:-.02em}
 .mono,.kpi span,th,.note,.tag,.addr,.chip,.tabs a,td.n,.meta,.legend,.lg,.seg button,.btn,.tg,details summary,.tc h4,.tc .row span,.load,.fig .hint,.cl .mem button,.sig summary .tk,.stack td::before{font-family:var(--sans)!important}
 /* header: logo · pill nav · theme */
-.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px max(2.4vw,14px);border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px)}
+.top{position:relative;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px max(2.4vw,14px);border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px)}
 .top h1{order:1;font-size:20px;font-weight:700;letter-spacing:-.03em;max-width:none}
 .top h1 a::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:linear-gradient(135deg,var(--acc2),var(--acc));box-shadow:0 0 12px var(--acc);vertical-align:1px}
-.tabs{order:2;margin:0;gap:2px;padding:4px;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule)}
+.top .kpis{order:4;flex-basis:100%;margin:6px 0 4px}.tabs{order:5;margin:0;gap:2px;padding:4px;border-radius:999px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule)}
 .tabs a{padding:7px 16px;border:0!important;border-radius:999px;font-size:14px;font-weight:500;color:var(--mute)}
 .tabs a:hover{color:var(--ink);background:var(--hover)}
 .tabs a.on{color:var(--ink);background:rgba(255,255,255,.09)}
 :root[data-theme=light] .tabs a.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.top .meta{order:3;margin:0 0 0 auto;font-size:12px}
-.theme{order:4;position:static!important;display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;color:var(--mute);background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule);cursor:pointer;transition:color .15s}.theme:hover{color:var(--ink)}
+.top .meta{order:2;margin:0 0 0 auto;font-size:12px}
+.theme{order:3;position:static!important;display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;color:var(--mute);background:var(--hover);box-shadow:inset 0 0 0 1px var(--rule);cursor:pointer;transition:color .15s}.theme:hover{color:var(--ink)}
 main{padding:20px max(2.4vw,14px) 56px}
 /* cards */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px;border:0;margin-bottom:20px}
@@ -180,8 +180,8 @@ select{-webkit-appearance:none;appearance:none;padding-right:40px;background-ima
 .sig{border-top:1px solid var(--rule)}
 details summary{font-size:13px}
 a{text-decoration-color:var(--line2)}
-.side{top:84px;max-height:calc(100vh - 96px)}
-@media(max-width:900px){.top .meta{order:5;flex-basis:100%;margin:0}.tabs{order:3;flex-basis:100%;overflow-x:auto}}
+.side{top:12px;max-height:calc(100vh - 24px)}
+@media(max-width:900px){.top .meta{order:3;flex-basis:100%;margin:0}.theme{order:2;margin-left:auto}.tabs{flex-basis:100%;overflow-x:auto}}
 @media(max-width:600px){.scroll{background:transparent;box-shadow:none;border-radius:0}.stack tbody tr{padding:12px 4px}.kpi b{font-size:20px}}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -192,6 +192,7 @@ a{text-decoration-color:var(--line2)}
 <button class="theme" id="theme" aria-label="Тема">светлая</button>
 <h1><a id="home" href="#signals" style="color:inherit;text-decoration:none">Pump Fiction</a></h1>
 <p class="meta"><span id="stamp"></span></p>
+<div class="kpis" id="kpis"></div>
 <nav class="tabs" id="tabs">
 <a href="#signals" data-v="signals">Сигналы</a>
 <a href="#wallets" data-v="wallets">Кошельки</a>
@@ -210,7 +211,6 @@ a{text-decoration-color:var(--line2)}
 </div>
 <aside class="side" id="side0"></aside>
 </div>
-<div class="kpis" id="kpis" style="margin:24px 0 0"></div>
 </section>
 <section class="view" id="v-wallets">
 <div class="controls" style="margin-top:20px"><span class="chips"></span>
