@@ -5,6 +5,7 @@
 // Transfers in the scan window give per-wallet recent transfers, top counterparties, exchanges with the group and
 // holder-to-holder links. Output: tools/holders/<SYMBOL>.json, imported by update.mjs on its next run.
 import fs from 'node:fs/promises';
+import { execSync } from 'node:child_process';
 
 const SITE = process.env.SITE || 'https://pumpfiction.cc/';
 const DAYS = +(process.env.SCAN_DAYS || 3);
@@ -72,6 +73,14 @@ const pts = [[from, null], [head, headTs]]; pts[0][1] = parseInt((await rpc('cal
 const tsOf = bn => Math.round(pts[0][1] + (bn - from) * (headTs - pts[0][1]) / (head - from));
 const fmt = ts => { const d = new Date(ts * 1000), z = n => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${d.getUTCHours()}:${z(d.getUTCMinutes())}:${z(d.getUTCSeconds())}`; };
 
+// commit each finished token right away, so the next update can import it; serialized to avoid git races
+let gitQ = Promise.resolve();
+function publish(k) {
+  gitQ = gitQ.then(() => { try {
+    execSync(`git add tools/holders/${k}.json && git commit -q -m "Holder snapshot: ${k}" && for i in 1 2 3 4; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 4; done`, { stdio: 'inherit', shell: '/bin/bash' });
+    execSync('gh workflow run update.yml --ref main', { stdio: 'inherit' });
+  } catch (e) { log('publish ' + k + ': ' + e.message); } });
+}
 const START = Date.now(), BUDGET = +(process.env.BUDGET_MIN || 120) * 60000;
 await pool(todo, 3, async k => {
   if (Date.now() - START > BUDGET) { log(k + ': skipped, time budget used'); await fs.writeFile('/tmp/holders_more', '1'); return; }
@@ -128,5 +137,7 @@ await pool(todo, 3, async k => {
   });
   const out = { k, ca, ts: headTs, block: head, scanDays: DAYS, transfers: X.length, candidates: cand.length, nonzero: bal.length, holders, edges: [...edges.values()] };
   await fs.writeFile(new URL(`./holders/${k}.json`, import.meta.url), JSON.stringify(out));
+  if (process.env.CI) publish(k);
   log(`${k}: transfers ${X.length}, candidates ${cand.length}, nonzero ${bal.length}, top-200 share of BNB Chain supply ${t.bsc ? (tot / t.bsc * 100).toFixed(1) + '%' : '?'}, ${(Date.now() - t0) / 1000 | 0}s (logs ${tm.logs / 1000 | 0}s, balances ${tm.bal / 1000 | 0}s, code ${tm.code / 1000 | 0}s)`);
 });
+await gitQ;
