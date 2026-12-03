@@ -18,6 +18,7 @@ export async function loadSig(read) {
 // One-off data corrections kept in tools/fixes.json. Every fix is idempotent and is re-applied on each run,
 // so it does not matter whether the state came from the repo or from the live site.
 //   t / B   : cluster balance at journal timestamps, recomputed from Transfer logs of the current cluster
+//   insert  : extra balance points (tokens not listed keep the previous value)
 //   flow    : daily [in, out, internal, custody-in] flows per token and day number (0 = no flows that day)
 //   events  : corrected fields of already published events (the original values go to .was)
 export function applyFixes(S, fixes) {
@@ -29,6 +30,15 @@ export function applyFixes(S, fixes) {
       if (Hh && Hh.k[k]) { const i = Hh.t.indexOf(ts); if (i >= 0 && Hh.src[i] === 'j' && Hh.k[k].B[i] !== vals[j]) { Hh.k[k].B[i] = vals[j]; n++; } }
       if (J && J.k && J.k[k]) { const i = J.t.indexOf(ts); if (i >= 0 && J.k[k].b[i] != null && J.k[k].b[i] !== vals[j]) { J.k[k].b[i] = vals[j]; n++; } }
     });
+    if (fx.insert && Hh) for (let j = 0; j < fx.insert.t.length; j++) {            // extra balance points between existing ones
+      const ts = fx.insert.t[j]; if (Hh.t.includes(ts)) continue;
+      const i = Hh.t.findIndex(x => x > ts); if (i <= 0) continue;
+      Hh.t.splice(i, 0, ts); Hh.src.splice(i, 0, 'j'); n++;
+      for (const [k, a] of Object.entries(Hh.k)) for (const f of Object.keys(a)) {
+        if (!Array.isArray(a[f])) continue;
+        a[f].splice(i, 0, f === 'B' ? (fx.insert.B[k] ? fx.insert.B[k][j] : a.B[i - 1]) : null);
+      }
+    }
     for (const [k, days] of Object.entries(fx.flow || {})) for (const [d, v] of Object.entries(days)) {
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
       if (JSON.stringify(F.r[i] || 0) !== JSON.stringify(v || 0)) { F.r[i] = v ? v.slice() : 0; n++; }

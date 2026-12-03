@@ -47,5 +47,11 @@ t('data fixes are idempotent and touch only journal-seeded points', () => {
   assert.deepEqual(S.core.tokens.X.flow.r, [[1, 2, 0, 0], 0, 0]);
   assert.equal(S.sig.events.list[0].score, 73); assert.equal(S.sig.events.list[0].was.score, 100);
   assert.equal(applyFixes(S, fx), 0);
+  const S2 = { core: { tokens: {} }, sig: { hist: { t: [100, 300], src: ['j', 'r'], k: { X: { B: [5, 9], p: [1, 2] }, Y: { B: [7, 8], p: [3, 4] } } }, events: { list: [] } } };
+  const f2 = [{ id: 'f2', t: [], insert: { t: [200, 50, 400], B: { X: [6, 0, 0] } } }];
+  assert.equal(applyFixes(S2, f2), 1);
+  assert.deepEqual(S2.sig.hist.t, [100, 200, 300]); assert.deepEqual(S2.sig.hist.src, ['j', 'j', 'r']);
+  assert.deepEqual(S2.sig.hist.k.X, { B: [5, 6, 9], p: [1, null, 2] }); assert.deepEqual(S2.sig.hist.k.Y, { B: [7, 7, 8], p: [3, null, 4] });
+  assert.equal(applyFixes(S2, f2), 0);
 });
 console.log(`\n${n} tests passed`);
