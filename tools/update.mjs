@@ -348,6 +348,34 @@ async function importHolders(S) {
   return done;
 }
 
+
+// ---------- contract labels: DEX pools and Safe multisigs among unlabeled contract holders ----------
+const FACT = { '0xca143ce32fe78f00f7019a1d6f2d0d8a72c1bdd3': 'PancakeSwap V2', '0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865': 'PancakeSwap V3',
+  '0xdb1d10011ad0ff90774d0c6bb92e5c5c8b4461f7': 'Uniswap V3', '0x8909dc15e40173ff4699343b6eb8132c65e18ec6': 'Uniswap V2', '0x858e3312ed3a876947ea49d572a7c42de08af7ee': 'BiSwap',
+  '0x0a376ee063184b444ed4dae4fa2eda1ed0e10efc': 'BakerySwap' };
+const BASES = { '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c': 'WBNB', '0x55d398326f99059ff775485246999027b3197955': 'USDT', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d': 'USDC',
+  '0xe9e7cea3dedca5984780bafc599bd69add087d56': 'BUSD', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d': 'USD1', '0x2170ed0880ac9a755fd29b2688956bd959f933f8': 'ETH', '0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c': 'BTCB' };
+async function labelContracts(S) {
+  const { W, core } = S, GN = { ...core.groupAddr, ...(core.extra || {}) };
+  const todo = Object.values(W.wallets).filter(w => w.p && w.p.isC && !w.l && !w.g && !GN[w.a] && !w.p.kind).slice(0, 600);
+  if (!todo.length) return 0;
+  const sel = ['0xc45a0155', '0x0dfe1681', '0xd21220a7', '0xe75235b8'];
+  const r = await chain.multicall(todo.flatMap(w => sel.map(d => ({ to: w.a, data: d }))));
+  const sym = {}; for (const [k, t] of Object.entries(core.tokens)) sym[t.ca.toLowerCase()] = k; Object.assign(sym, BASES);
+  const ad = v => v && '0x' + v.slice(-40);
+  let n = 0;
+  todo.forEach((w, i) => {
+    const [f, t0, t1, th] = r.slice(i * 4, i * 4 + 4);
+    if (f && t0 && t1) {
+      const fa = ad(f), name = FACT[fa] || 'Пул DEX', a = sym[ad(t0)] || ad(t0).slice(0, 8), b = sym[ad(t1)] || ad(t1).slice(0, 8);
+      w.l = `${name}: ${a}/${b}`; w.p.kind = 'pool'; for (const x of Object.values(w.toks)) if (x.cat === 'other') x.cat = 'dex'; n++;
+    } else if (th && parseInt(th, 16) > 0 && parseInt(th, 16) < 50) { w.l = `Safe (мультисиг ${parseInt(th, 16)} подписи)`; w.p.kind = 'safe'; n++; }
+    else w.p.kind = 'contract';
+  });
+  log(`contract labels: ${n} of ${todo.length}`);
+  return n;
+}
+
 // ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
 const net = {
   async cg(pathq) {
@@ -493,6 +521,7 @@ let liteInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { liteInfo = await addLite(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('LITE ADD FAILED:', e.stack || e.message); } }
 let holdInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det }); try { holdInfo = await importHolders(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('HOLDERS IMPORT FAILED:', e.stack || e.message); } }
+if (!MOCK) { try { await labelContracts(S); } catch (e) { log('CONTRACT LABELS FAILED:', e.message); } }
 const n0 = { nW: Object.keys(S.W.wallets).length, nT: Object.keys(S.core.tokens).length };
 let info = null, failed = null;
 try {

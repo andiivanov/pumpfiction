@@ -30,7 +30,7 @@ export function at(T, arr, target, tolS, tmax = Infinity) {
 // ---------- scores (section 10) ----------
 export function scores(m, c) {
   // m: { B, S, dB24, dB7d, oi, mc, dOI24, F, Fint, R }
-  const out = { acc: null, dist: null, oip: null, sq: null, sqDir: null, f: {}, na: {} };
+  const out = { acc: null, dist: null, oip: null, sq: null, sqDir: null, sqOk: null, f: {}, na: {} };
   const C = (m.S > 0 && m.B != null) ? 100 * m.B / m.S : null;
   out.f.C = rnd(C); out.f.dB24 = rnd(m.dB24); out.f.dB7d = rnd(m.dB7d);
   if (m.newPos) out.na.acc = 'новая позиция: прошлый баланс 0';
@@ -55,6 +55,8 @@ export function scores(m, c) {
     if (m.R > 1) { out.sq = rnd(c.sq.w_oip * out.oip + c.sq.w_f * N(-F8, c.sq.t_f), 3); out.sqDir = 'short'; }
     else if (m.R < 1) { out.sq = rnd(c.sq.w_oip * out.oip + c.sq.w_f * N(F8, c.sq.t_f), 3); out.sqDir = 'long'; }
     else out.na.sq = 'соотношение топ-трейдеров ровно 1';
+    // funding must point the same way: shorts pay (F8 < 0) for a short squeeze, longs pay (F8 > 0) for a long squeeze
+    if (out.sqDir) out.sqOk = out.sqDir === 'short' ? F8 < 0 : F8 > 0;
   }
   return out;
 }
@@ -83,7 +85,7 @@ export function detectEvents(asset, sc, m, state, now, c) {
     ev.push({ type: 'distribution_warning', dir: 'short', score: sc.dist, prio: pr(sc.dist), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д` + (m.extOut24 ? `; внешний отток ${m.extOut24}` : '') + '; перевод не доказывает продажу' });
   if (sc.oip != null && crossings(state, k + '|oip', sc.oip, now, c, m.dOI24 != null && m.dOI24 >= c.events.oi_exp_doi))
     ev.push({ type: 'oi_expansion', dir: 'neutral', score: sc.oip, prio: pr(sc.oip), reason: `OI ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; направление не определено` });
-  if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip))
+  if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip && sc.sqOk))
     ev.push({ type: 'squeeze_setup', dir: sc.sqDir === 'short' ? 'long' : 'short', side: sc.sqDir, score: sc.sq, prio: pr(sc.sq), reason: `${sc.sqDir === 'short' ? 'шорт' : 'лонг'}-сквиз: OI pressure ${Math.round(sc.oip)}, фандинг ${sc.f.F8}% за 8ч, топ-трейдеры ${sc.f.R}` });
   return ev;
 }
