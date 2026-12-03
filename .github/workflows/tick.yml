@@ -1,0 +1,44 @@
+name: tick
+
+# Hourly heartbeat that does not depend on GitHub's cron (it never fired for this repository).
+# The job waits on the "hourly" environment (wait timer 55 min, no runner time is spent while waiting),
+# then starts the data update and the next tick.
+# To stop the chain: disable this workflow in the Actions tab or cancel the waiting run.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 * * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tick.yml']
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: tick
+  cancel-in-progress: true
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: hourly
+    steps:
+      - name: Start the update and the next tick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          created=$(gh run view "${{ github.run_id }}" --json createdAt -q .createdAt)
+          waited=$(( $(date +%s) - $(date -d "$created" +%s) ))
+          echo "waited ${waited}s"
+          # Safety: without the wait timer this workflow would restart itself in a tight loop.
+          if [ "$waited" -lt 1800 ]; then
+            echo "::error::The hourly environment did not hold the job (waited ${waited}s). Chain stopped."
+            exit 1
+          fi
+          gh workflow run update.yml --ref main
+          gh workflow run tick.yml --ref main
