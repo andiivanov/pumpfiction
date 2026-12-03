@@ -15,6 +15,31 @@ export async function loadSig(read) {
   S.hist.k ??= {}; S.hist.src ??= []; S.events.state ??= {}; S.events.seenTx ??= []; S.meta.ids ??= {};
   return S;
 }
+// One-off data corrections kept in tools/fixes.json. Every fix is idempotent and is re-applied on each run,
+// so it does not matter whether the state came from the repo or from the live site.
+//   t / B   : cluster balance at journal timestamps, recomputed from Transfer logs of the current cluster
+//   flow    : daily [in, out, internal, custody-in] flows per token and day number (0 = no flows that day)
+//   events  : corrected fields of already published events (the original values go to .was)
+export function applyFixes(S, fixes) {
+  let n = 0;
+  for (const fx of fixes || []) {
+    const Hh = S.sig && S.sig.hist, J = S.journal, T = S.core.tokens;
+    for (const [k, vals] of Object.entries(fx.B || {})) fx.t.forEach((ts, j) => {
+      if (vals[j] == null) return;
+      if (Hh && Hh.k[k]) { const i = Hh.t.indexOf(ts); if (i >= 0 && Hh.src[i] === 'j' && Hh.k[k].B[i] !== vals[j]) { Hh.k[k].B[i] = vals[j]; n++; } }
+      if (J && J.k && J.k[k]) { const i = J.t.indexOf(ts); if (i >= 0 && J.k[k].b[i] != null && J.k[k].b[i] !== vals[j]) { J.k[k].b[i] = vals[j]; n++; } }
+    });
+    for (const [k, days] of Object.entries(fx.flow || {})) for (const [d, v] of Object.entries(days)) {
+      const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
+      if (JSON.stringify(F.r[i] || 0) !== JSON.stringify(v || 0)) { F.r[i] = v ? v.slice() : 0; n++; }
+    }
+    for (const [id, c] of Object.entries(fx.events || {})) {
+      const e = S.sig && S.sig.events.list.find(x => x.id === id); if (!e || e.fix === fx.id) continue;
+      e.was = { score: e.score, prio: e.prio, reason: e.reason }; Object.assign(e, c, { fix: fx.id }); n++;
+    }
+  }
+  return n;
+}
 export async function writeSig(sig, w) {
   if (!sig || !sig.scores) return;
   await w('sig/hist.json', sig.hist); await w('sig/events.json', sig.events); await w('sig/meta.json', sig.meta);

@@ -1,6 +1,7 @@
 // Acceptance tests (TZ section 12): thresholds, zero denominators, gaps, internal transfers, cluster changes, dedup, look-ahead.
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { applyFixes } from './signals_run.mjs';
 import { N, validateConfig, clusterVersion, at, scores, crossings, detectEvents, ret, excursions, firstAfter, stats } from './signals.mjs';
 const c = validateConfig(JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8')));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -37,4 +38,14 @@ t('gaps: lookup outside tolerance is N/A', () => { assert.equal(at([0, 86400], [
 t('forward test: entry/exit within tolerance only', () => { const pts = [[100, 1], [1000, 2], [2000, 3]]; assert.deepEqual(firstAfter(pts, 950, 900), { ts: 1000, p: 2 }); assert.equal(firstAfter(pts, 1001, 900), null); });
 t('returns and excursions by direction', () => { const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' != ' + b); near(ret('long', 100, 110), 10); near(ret('short', 100, 110), -10); const e = excursions('short', 100, [105, 90]); near(e.mfe, 10); near(e.mae, -5); assert.equal(ret('long', 0, 1), null); });
 t('stats: small sample flagged, pending and N/A counted separately', () => { const ev = [{ sv: 'v1.0', score_version: 'v1.0', type: 'x', out: { 24: { r: 5, mfe: 6, mae: -1, btc: 1, grp: 2 } } }, { score_version: 'v1.0', type: 'x', out: { 24: { na: 'нет' } } }, { score_version: 'v1.0', type: 'x', out: {} }]; const s = stats(ev, c).find(x => x.h === 24); assert.equal(s.n, 1); assert.equal(s.na, 1); assert.equal(s.pending, 1); assert.equal(s.small, true); assert.equal(s.pos, 100); });
+t('data fixes are idempotent and touch only journal-seeded points', () => {
+  const S = { core: { tokens: { X: { flow: { d0: 10, r: [[1, 2, 0, 0], [5, 50, 9, 0], 0] } } } }, journal: { t: [100, 200], k: { X: { b: [900, 950] } } },
+    sig: { hist: { t: [100, 200, 300], src: ['j', 'j', 'r'], k: { X: { B: [900, 950, 800] } } }, events: { list: [{ id: 'e1', score: 100, prio: 'high', reason: 'a' }] } } };
+  const fx = [{ id: 'f1', t: [100, 200, 300], B: { X: [850, 850, 111] }, flow: { X: { 11: 0 } }, events: { e1: { score: 73, prio: 'watch', reason: 'b' } } }];
+  assert.ok(applyFixes(S, fx) > 0);
+  assert.deepEqual(S.sig.hist.k.X.B, [850, 850, 800]); assert.deepEqual(S.journal.k.X.b, [850, 850]);
+  assert.deepEqual(S.core.tokens.X.flow.r, [[1, 2, 0, 0], 0, 0]);
+  assert.equal(S.sig.events.list[0].score, 73); assert.equal(S.sig.events.list[0].was.score, 100);
+  assert.equal(applyFixes(S, fx), 0);
+});
 console.log(`\n${n} tests passed`);
