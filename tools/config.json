@@ -1,15 +1,121 @@
 {
   "score_version": "v1.0",
   "run_interval_h": 1,
-  "windows": { "b24_h": 24, "b7d_h": 168, "tol24_h": 2, "tol7d_h": 12, "flow_cover_h": 22 },
-  "acc": { "w": [0.45, 0.35, 0.20], "t": [5, 15, 10], "gate_b24": 2, "gate_b7d": 5 },
-  "dist": { "w": [0.60, 0.40], "t": [5, 15] },
-  "oip": { "w": [0.55, 0.45], "t": [75, 30] },
-  "sq": { "w_oip": 0.60, "w_f": 40, "t_f": 0.05 },
-  "thr": { "watch": 70, "high": 85, "reset": 60 },
-  "events": { "silent_dp24": 5, "oi_exp_doi": 15, "sq_oip": 60, "large_usd": 100000, "large_pct": 1, "cooldown_h": 12 },
-  "stale": { "market_min": 15, "onchain_runs": 2 },
-  "fwd": { "h": [24, 72, 168], "tol_min": 15, "min_n": 30 },
+  "windows": {
+    "b24_h": 24,
+    "b7d_h": 168,
+    "tol24_h": 2,
+    "tol7d_h": 12,
+    "flow_cover_h": 22
+  },
+  "acc": {
+    "w": [
+      0.45,
+      0.35,
+      0.2
+    ],
+    "t": [
+      5,
+      15,
+      10
+    ],
+    "gate_b24": 2,
+    "gate_b7d": 5
+  },
+  "dist": {
+    "w": [
+      0.6,
+      0.4
+    ],
+    "t": [
+      5,
+      15
+    ]
+  },
+  "oip": {
+    "w": [
+      0.55,
+      0.45
+    ],
+    "t": [
+      75,
+      30
+    ]
+  },
+  "sq": {
+    "w_oip": 0.6,
+    "w_f": 40,
+    "t_f": 0.05
+  },
+  "thr": {
+    "watch": 70,
+    "high": 85,
+    "reset": 60
+  },
+  "events": {
+    "silent_dp24": 5,
+    "oi_exp_doi": 15,
+    "sq_oip": 60,
+    "large_usd": 100000,
+    "large_pct": 1,
+    "cooldown_h": 12
+  },
+  "stale": {
+    "market_min": 15,
+    "onchain_runs": 2
+  },
+  "fwd": {
+    "h": [
+      24,
+      72,
+      168
+    ],
+    "tol_min": 15,
+    "min_n": 30
+  },
   "keep_days": 40,
-  "telegram": { "enabled": true, "types": ["silent_accumulation", "balance_growth", "distribution_warning", "oi_expansion", "squeeze_setup", "large_transfer", "new_position"], "watchlist": [], "threshold": 70, "cooldown_h": 12 }
+  "telegram": {
+    "enabled": true,
+    "types": [
+      "silent_accumulation",
+      "balance_growth",
+      "distribution_warning",
+      "oi_expansion",
+      "squeeze_setup",
+      "large_transfer",
+      "new_position"
+    ],
+    "watchlist": [],
+    "threshold": 70,
+    "cooldown_h": 12
+  },
+  "lite_tokens": [
+    "STBL",
+    "MYX",
+    "TRADOOR",
+    "ESPORTS",
+    "COAI",
+    "IDOL",
+    "AKE",
+    "SKYAI",
+    "XPIN",
+    "UB",
+    "AIOT",
+    "TAG",
+    "LYN",
+    "HEMI",
+    "STO",
+    "B",
+    "HANA",
+    "SOON",
+    "Q",
+    "CROSS",
+    "TA",
+    "ASTER",
+    "PLAY",
+    "BROCCOLIF3B",
+    "MIRA",
+    "CARV"
+  ],
+  "lite_backfill_days": 9
 }

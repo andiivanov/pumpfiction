@@ -4,7 +4,7 @@ import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursio
 
 const H = 3600, sleep = ms => new Promise(r => setTimeout(r, ms));
 const EMPTY = () => ({ hist: { v: 1, t: [], src: [], k: {} }, events: { v: 1, list: [], state: {}, seenTx: [] }, meta: { ids: {} } });
-const FIELDS = ['B', 'p', 'mc', 'S', 'oi', 'F', 'Fi', 'R', 'fi', 'fo', 'acc', 'dist', 'oip', 'sq'];
+export const FIELDS = ['B', 'p', 'mc', 'S', 'oi', 'F', 'Fi', 'R', 'fi', 'fo', 'acc', 'dist', 'oip', 'sq'];
 
 export async function loadSig(read) {
   const S = EMPTY();

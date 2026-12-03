@@ -2,11 +2,12 @@
 // adds token transfers since the last snapshot, refreshes balances and writes the site into _site/.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { run as signalsRun, loadSig, writeSig, applyFixes } from './signals_run.mjs';
+import { run as signalsRun, loadSig, writeSig, applyFixes, FIELDS } from './signals_run.mjs';
 
 const SITE = process.env.SITE || 'https://pumpfiction.cc/';
 const OUT = process.env.OUT || '_site';
 const MOCK = process.env.MOCK === '1';
+const ARCH = (process.env.ARCHIVE_RPCS || 'https://bsc.api.pocket.network,https://bsc.api.pocket.network').split(',');
 const RPCS = (process.env.RPCS || 'https://bsc-rpc.publicnode.com,https://bsc.drpc.org,https://1rpc.io/bnb,https://bsc-dataseed.binance.org/').split(',');
 const TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const MULTI = '0xcA11bde05977b3631167028862bE2a173976CA11';
@@ -220,7 +221,7 @@ async function update(S) {
     sup.outside = Math.max(0, tok.bsc - tot);
     if (g16[k] != null) { sup.other = Math.max(0, (sup.other || 0) - (g16[k] - (sup.group || 0))); sup.group = g16[k]; }
     for (const c in sup) sup[c] = r2(sup[c]);
-    tok.cats = cats; tok.supply = sup;
+    if (tok.lite) { if (g16[k] != null) tok.supply = { group: r2(g16[k]) }; } else { tok.cats = cats; tok.supply = sup; }
     // flows window
     const F = tok.flow, today = Math.floor(head.ts / 86400);
     while (F.d0 + F.r.length <= today) F.r.push(0);
@@ -232,6 +233,89 @@ async function update(S) {
   return { logs: total, kept: kept.length, from, to, nulls };
 }
 
+
+
+// ---------- lite tokens: cluster balance only (no holder breakdown) ----------
+// Listed in tools/config.json "lite_tokens". A token is added once: Binance USDT perp + BNB Chain contract are resolved
+// through CoinGecko, and the cluster balance history is backfilled from an archive node for the signal history window.
+async function archCall(to, data, block) {
+  let err;
+  for (let i = 0; i < 6; i++) {
+    try { const r = await jfetch(ARCH[i % ARCH.length], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, hex(block)] }) }, 45000); if (r.error) throw new Error(JSON.stringify(r.error).slice(0, 120)); return r.result; }
+    catch (e) { err = e; await sleep(800 * (i + 1)); }
+  }
+  throw err;
+}
+async function archMulti(calls, block) {      // same encoding as chain.multicall, at a past block
+  const out = [];
+  for (let i = 0; i < calls.length; i += 300) {
+    const part = calls.slice(i, i + 300), N = part.length;
+    let d = '0x82ad56cb' + pad(32) + pad(N);
+    for (let j = 0; j < N; j++) d += pad(N * 32 + j * 192);
+    for (const c of part) { const cd = c.data.slice(2); d += c.to.slice(2).toLowerCase().padStart(64, '0') + pad(1) + pad(96) + pad(cd.length / 2) + cd.padEnd(128, '0'); }
+    const x = (await archCall(MULTI, d, block)).slice(2), w = k => x.slice(k * 64, k * 64 + 64);
+    for (let j = 0; j < N; j++) { const q = 2 + parseInt(w(2 + j), 16) / 32; out.push(parseInt(w(q), 16) && parseInt(w(q + 2), 16) >= 32 ? '0x' + w(q + 3) : null); }
+  }
+  return out;
+}
+async function addLite(S) {
+  const cfg = JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8'));
+  const want = (cfg.lite_tokens || []).map(s => String(s).toUpperCase()).filter(s => !S.core.tokens[s]);
+  if (!want.length) return null;
+  const ex = await net.cg('/derivatives/exchanges/binance_futures?include_tickers=unexpired');
+  const list = await net.cg('/coins/list?include_platform=true'); const byId = new Map(list.map(x => [x.id, x]));
+  const found = [], miss = [];
+  for (const s of want) {
+    const tk = (ex.tickers || []).filter(t => t.contract_type === 'perpetual' && t.target === 'USDT' && String(t.base).toUpperCase() === s && t.coin_id);
+    const c = tk.length && byId.get(tk[0].coin_id), ca = c && c.platforms && c.platforms['binance-smart-chain'];
+    if (!ca || !/^0x[0-9a-fA-F]{40}$/.test(ca)) { miss.push(s); continue; }
+    found.push({ s, id: c.id, ca: ca.toLowerCase(), oi: tk.reduce((a, t) => a + (+t.open_interest_usd || 0), 0) });
+  }
+  if (!found.length) return { added: [], miss };
+  const mk = new Map(); for (const x of await net.cg('/coins/markets?vs_currency=usd&per_page=250&price_change_percentage=24h,7d,30d&ids=' + found.map(f => f.id).join(','))) mk.set(x.id, x);
+  const meta = await chain.multicall(found.flatMap(f => [{ to: f.ca, data: '0x313ce567' }, { to: f.ca, data: '0x18160ddd' }]));
+  const GA = [...Object.keys(S.core.groupAddr), ...Object.keys(S.core.extra || {})];
+  const head = await chain.head(), today = Math.floor(head.ts / 86400);
+  const d0 = Math.min(...Object.values(S.core.tokens).map(t => t.flow.d0));
+  const added = [];
+  for (let i = 0; i < found.length; i++) {
+    const f = found[i], m = mk.get(f.id), dec = meta[2 * i] == null ? null : Number(BigInt(meta[2 * i]));
+    if (!m || !(m.current_price > 0) || dec == null) { miss.push(f.s); continue; }
+    let series = null;
+    try { await sleep(2500); const ch = await net.cg(`/coins/${f.id}/market_chart?vs_currency=usd&days=70&interval=daily`); const px = (ch.prices || []).map(p => +(+p[1]).toPrecision(6)); if (px.length) series = { d0: new Date(ch.prices[0][0]).toISOString().slice(0, 10), px }; } catch (e) { log('series', f.s, e.message); }
+    S.core.tokens[f.s] = {
+      lite: 1, cgid: f.id, ca: f.ca, name: m.name, dec, price: m.current_price, mcap: m.market_cap || null, fdv: m.fully_diluted_valuation || null, vol: m.total_volume || null,
+      oi: { Binance: Math.round(f.oi) }, fund: null, bsc: meta[2 * i + 1] ? Number(BigInt(meta[2 * i + 1])) / 10 ** dec : null,
+      circ: m.circulating_supply || null, max: m.max_supply || m.total_supply || m.circulating_supply || null, holdersN: null, supply: { group: 0 }, cats: {}, nTx: 0,
+      chg: { d1: m.price_change_percentage_24h_in_currency ?? null, d7: m.price_change_percentage_7d_in_currency ?? null, d30: m.price_change_percentage_30d_in_currency ?? null },
+      series, flow: { d0, r: Array(today - d0 + 1).fill(0) }, mk: { d7: m.price_change_percentage_7d_in_currency ?? null, d30: m.price_change_percentage_30d_in_currency ?? null }, added: head.ts,
+    };
+    added.push(f.s);
+  }
+  // current cluster balance
+  const cur = await chain.multicall(added.flatMap(k => GA.map(a => ({ to: S.core.tokens[k].ca, data: '0x70a08231' + a.slice(2).padStart(64, '0') }))));
+  added.forEach((k, i) => { let b = 0; GA.forEach((a, j) => { const v = cur[i * GA.length + j]; if (v != null) b += Number(BigInt(v)) / 10 ** S.core.tokens[k].dec; }); S.core.tokens[k].supply.group = r2(b); });
+  // balance history for the signal window (archive node); without it the history simply starts now
+  const Hh = S.sig && S.sig.hist; let pts = 0;
+  if (Hh && Hh.t.length) {
+    for (const k of added) Hh.k[k] = Object.fromEntries(FIELDS.map(f => [f, Array(Hh.t.length).fill(null)]));
+    const from = head.ts - (cfg.lite_backfill_days || 9) * 86400;
+    let ref = [head.n, head.ts];
+    for (let i = Hh.t.length - 1; i >= 0; i--) {
+      const ts = Hh.t[i]; if (ts < from) break;
+      try {
+        let b = ref[0] - Math.round((ref[1] - ts) / 0.45);
+        for (let it = 0; it < 4; it++) { const bt = await chain.blockTs(b); const d = Math.round((ts - bt) / 0.45); if (Math.abs(d) < 5) break; b += d; }
+        ref = [b, ts];
+        const r = await archMulti(added.flatMap(k => GA.map(a => ({ to: S.core.tokens[k].ca, data: '0x70a08231' + a.slice(2).padStart(64, '0') }))), b);
+        added.forEach((k, x) => { let s = 0, ok = true; GA.forEach((a, j) => { const v = r[x * GA.length + j]; if (v == null) ok = false; else s += Number(BigInt(v)) / 10 ** S.core.tokens[k].dec; }); if (ok) Hh.k[k].B[i] = r2(s); });
+        pts++;
+      } catch (e) { log('lite backfill stopped at', new Date(ts * 1000).toISOString(), e.message); break; }
+    }
+  }
+  log(`lite tokens added: ${added.join(', ')}; history points: ${pts}; not found: ${miss.join(', ') || '—'}`);
+  return { added, miss, pts };
+}
 
 // ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
 const net = {
@@ -374,20 +458,22 @@ function useMock(S) {
 
 // ---------- main ----------
 const S = await loadState();
+let liteInfo = null;
+if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { liteInfo = await addLite(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('LITE ADD FAILED:', e.stack || e.message); } }
 const n0 = { nW: Object.keys(S.W.wallets).length, nT: Object.keys(S.core.tokens).length };
 let info = null, failed = null;
 try {
   if (MOCK) { for (const t of Object.values(S.core.tokens)) t.dec ??= 18; useMock(S); }
   await ensureDecimals(S.core);
   const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det, radar: S.radar, journal: S.journal, sig: S.sig });
-  try { info = await update(S); validate(S, n0); }
+  try { info = await update(S); validate(S, n0); if (liteInfo) info.lite = liteInfo; }
   catch (e) { Object.assign(S, JSON.parse(backup)); throw e; }
   const due = !S.radar.ts || S.core.snap.ts - S.radar.ts >= 11 * 3600 || MOCK;
   try { if (!due) throw Object.assign(new Error('skip'), { skip: true }); const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
   catch (e) { if (e.skip) info.radarSkip = true; else { info.radarErr = e.message; log('RADAR FAILED:', e.stack || e.message); } }
   try { const fixes = JSON.parse(await fs.readFile(new URL('./fixes.json', import.meta.url), 'utf8').catch(() => '[]')); const nf = MOCK ? 0 : applyFixes(S, fixes); if (nf) { log('fixes applied:', nf); info.fixed = nf; } }
   catch (e) { log('FIXES FAILED:', e.message); }
-  try { info.sig = await signalsRun(S, { net, chain, mock: MOCK, log, force: !!info.fixed }); log('signals:', JSON.stringify(info.sig)); }
+  try { info.sig = await signalsRun(S, { net, chain, mock: MOCK, log, force: !!info.fixed || !!(liteInfo && liteInfo.added && liteInfo.added.length) }); log('signals:', JSON.stringify(info.sig)); }
   catch (e) { info.sigErr = e.message; log('SIGNALS FAILED:', e.stack || e.message); }
 } catch (e) { failed = e; log('UPDATE FAILED:', e.stack || e.message); }
 if (failed && process.env.GITHUB_EVENT_NAME !== 'push') { process.exitCode = 1; }
