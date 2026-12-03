@@ -398,6 +398,29 @@ async function importExtra(S) {
   return done;
 }
 
+
+// ---------- removed tokens (tools/config.json "remove_tokens") ----------
+async function removeTokens(S) {
+  const cfg = JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8'));
+  const del = (cfg.remove_tokens || []).filter(k => S.core.tokens[k]);
+  if (!del.length) return null;
+  const { core, W, det } = S, GN = { ...core.groupAddr, ...(core.extra || {}) }, D = new Set(del);
+  for (const k of del) delete core.tokens[k];
+  for (const [a, w] of Object.entries(W.wallets)) {
+    for (const k of del) delete w.toks[k];
+    if (!Object.keys(w.toks).length && !GN[a] && !w.g) { delete W.wallets[a]; const sh = det[a[2]]; if (sh) delete sh[a]; }
+  }
+  for (const sh of Object.values(det)) for (const r of Object.values(sh)) for (const k of del) delete r[k];
+  W.edges = W.edges.filter(e => !D.has(e.t));
+  if (W.multi) W.multi = W.multi.filter(m => W.wallets[m.a]).map(m => ({ ...m, toks: Object.fromEntries(Object.entries(m.toks).filter(([k]) => !D.has(k))) })).filter(m => Object.keys(m.toks).length >= 2);
+  core.groupFlows = (core.groupFlows || []).filter(f => !D.has(f.t));
+  core.nW = Object.keys(W.wallets).length;
+  if (S.sig && S.sig.hist) for (const k of del) delete S.sig.hist.k[k];
+  if (S.journal && S.journal.k) for (const k of del) delete S.journal.k[k];
+  log('tokens removed:', del.join(', '));
+  return del;
+}
+
 // ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
 const net = {
   async cg(pathq) {
@@ -541,6 +564,7 @@ function useMock(S) {
 const S = await loadState();
 let liteInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { liteInfo = await addLite(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('LITE ADD FAILED:', e.stack || e.message); } }
+if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det, sig: S.sig, journal: S.journal }); try { await removeTokens(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('REMOVE FAILED:', e.stack || e.message); } }
 let holdInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det }); try { holdInfo = await importHolders(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('HOLDERS IMPORT FAILED:', e.stack || e.message); } }
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W }); try { await importExtra(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('EXTRA HOLDERS FAILED:', e.stack || e.message); } }

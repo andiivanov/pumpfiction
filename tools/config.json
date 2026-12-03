@@ -110,12 +110,14 @@
     "SOON",
     "Q",
     "CROSS",
-    "TA",
+    "TA"
+  ],
+  "lite_backfill_days": 9,
+  "remove_tokens": [
     "ASTER",
     "PLAY",
     "BROCCOLIF3B",
     "MIRA",
     "CARV"
-  ],
-  "lite_backfill_days": 9
+  ]
 }
