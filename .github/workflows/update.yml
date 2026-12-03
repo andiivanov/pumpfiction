@@ -2,7 +2,7 @@ name: update
 
 on:
   schedule:
-    - cron: '37 4,16 * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
     inputs:
       dry:
@@ -30,8 +30,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Refresh on-chain data and build the site
+      - name: Acceptance tests
+        run: node tools/test.mjs
+      - name: Refresh on-chain data, scores and the site
         run: node tools/update.mjs
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       - name: Upload site
         if: ${{ !inputs.dry }}
         uses: actions/upload-pages-artifact@v3

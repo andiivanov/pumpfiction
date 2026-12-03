@@ -1,0 +1,172 @@
+// Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
+import fs from 'node:fs/promises';
+import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursions, firstAfter, stats, capGroup } from './signals.mjs';
+
+const H = 3600, sleep = ms => new Promise(r => setTimeout(r, ms));
+const EMPTY = () => ({ hist: { v: 1, t: [], src: [], k: {} }, events: { v: 1, list: [], state: {}, seenTx: [] }, meta: { ids: {} } });
+const FIELDS = ['B', 'p', 'mc', 'S', 'oi', 'F', 'Fi', 'R', 'fi', 'fo', 'acc', 'dist', 'oip', 'sq'];
+
+export async function loadSig(read) {
+  const S = EMPTY();
+  try { S.hist = await read('sig/hist.json'); } catch (e) { }
+  try { S.events = await read('sig/events.json'); } catch (e) { }
+  try { S.meta = await read('sig/meta.json'); } catch (e) { }
+  S.hist.k ??= {}; S.hist.src ??= []; S.events.state ??= {}; S.events.seenTx ??= []; S.meta.ids ??= {};
+  return S;
+}
+export async function writeSig(sig, w) {
+  if (!sig || !sig.scores) return;
+  await w('sig/hist.json', sig.hist); await w('sig/events.json', sig.events); await w('sig/meta.json', sig.meta);
+  await w('sig/scores.json', sig.scores); await w('sig/quality.json', sig.quality);
+}
+
+export async function run(S, { net, mock, log }) {
+  const cfg = validateConfig(JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8')));
+  const sig = S.sig ??= EMPTY(); const { core } = S, T = core.tokens, TK = Object.keys(T);
+  const CL = [...Object.keys(core.groupAddr), ...Object.keys(core.extra || {})], cv = clusterVersion(CL);
+  const now = Math.floor(Date.now() / 1000), runS = cfg.run_interval_h * H;
+  const q = { sources: {}, assets: {}, notes: [] }; const src = (k, ok, why) => q.sources[k] = ok ? 'ok' : ('нет: ' + why);
+  const J = async (url, tries = 3) => { let e; for (let i = 0; i < tries; i++) { try { const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'pumpfiction-updater' } }); if (r.status === 429) { const ra = +r.headers.get('retry-after') || [10, 30, 90][i]; await sleep(ra * 1000); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (x) { e = x; await sleep([10, 30, 90][i] * 1000 * (mock ? 0 : 1)); } } throw e || new Error('failed'); };
+  const cg = mock ? net.cg : (p => J('https://api.coingecko.com/api/v3' + p));
+
+  // ---- market snapshot ----
+  const mk = {}; let tick = null;
+  try { tick = await cg('/derivatives/exchanges/binance_futures?include_tickers=unexpired'); src('coingecko_binance_futures', true); } catch (e) { src('coingecko_binance_futures', false, e.message); }
+  const bySym = new Map(((tick && tick.tickers) || []).filter(x => x.contract_type === 'perpetual').map(x => [x.symbol, x]));
+  for (const r of (S.radar && S.radar.rows) || []) if (r.deep && r.id) sig.meta.ids[r.s] ??= r.id;
+  for (const k of TK) { const x = bySym.get(k + 'USDT'); if (x && x.coin_id) sig.meta.ids[k] ??= x.coin_id; }
+  const ids = TK.map(k => sig.meta.ids[k]).filter(Boolean);
+  try {
+    const rows = await cg('/coins/markets?vs_currency=usd&per_page=250&price_change_percentage=24h,7d&ids=' + encodeURIComponent(ids.join(',')));
+    const byId = new Map(rows.map(x => [x.id, x]));
+    for (const k of TK) { const x = byId.get(sig.meta.ids[k]); if (x && x.current_price > 0) mk[k] = { p: x.current_price, p24: x.price_change_percentage_24h_in_currency ?? x.price_change_percentage_24h, p7: x.price_change_percentage_7d_in_currency, S: x.circulating_supply > 0 ? x.circulating_supply : null, pt: Math.floor(Date.parse(x.last_updated) / 1000) || null }; }
+    src('coingecko_markets', true);
+  } catch (e) { src('coingecko_markets', false, e.message); }
+  for (const k of TK) { const x = bySym.get(k + 'USDT'); const m = mk[k] ??= {}; if (x) { m.oi = +x.open_interest_usd || null; m.ot = +x.last_traded || null; } }
+  // OKX positioning: funding with its interval and top-trader long/short ratio (Binance futures is closed for US runners)
+  let okxOk = 0;
+  try {
+    const ins = mock ? { data: TK.map(k => ({ instId: k + '-USDT-SWAP' })) } : await J('https://www.okx.com/api/v5/public/instruments?instType=SWAP');
+    const have = new Set(ins.data.map(x => x.instId));
+    for (const k of TK) {
+      const id = k + '-USDT-SWAP'; if (!have.has(id)) continue; const m = mk[k];
+      try {
+        const f = mock ? { data: [{ fundingRate: '0.0001', fundingTime: String((now + 3600) * 1000), nextFundingTime: String((now + 3600 + 28800) * 1000) }] } : await J('https://www.okx.com/api/v5/public/funding-rate?instId=' + id, 1);
+        const d = f.data && f.data[0]; if (d) { m.F = 100 * +d.fundingRate; const iv = (+d.nextFundingTime - +d.fundingTime) / 3.6e6; m.Fi = iv > 0 && iv <= 24 ? iv : null; }
+        const r = mock ? { data: [[String(now * 1000), '1.2']] } : await J('https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio-contract-top-trader?instId=' + id + '&period=1H&limit=1', 1);
+        if (r.data && r.data[0]) { m.R = +r.data[0][1]; m.Rt = Math.floor(+r.data[0][0] / 1000); }
+        okxOk++;
+      } catch (e) { }
+      if (!mock) await sleep(250);
+    }
+    src('okx', okxOk > 0, 'нет инструментов');
+  } catch (e) { src('okx', false, e.message); }
+
+  // ---- history point ----
+  const Hh = sig.hist;
+  if (!Hh.t.length && S.journal && S.journal.t && S.journal.t.length) {      // seed from the on-chain journal (derived automatically from transfers)
+    for (let i = 0; i < S.journal.t.length; i++) { Hh.t.push(S.journal.t[i]); Hh.src.push('j'); }
+    for (const k of TK) { const e = S.journal.k[k]; const a = Hh.k[k] = Object.fromEntries(FIELDS.map(f => [f, Array(Hh.t.length).fill(null)])); if (e) { a.B = e.b.slice(); a.p = e.p.slice(); } }
+    q.notes.push('история балансов до запуска v1.0 взята из ончейн-журнала (дневные точки)');
+  }
+  const last = Hh.t.length ? Hh.t[Hh.t.length - 1] : 0;
+  if (now - last < runS * 0.5) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
+  Hh.t.push(now); Hh.src.push('r');
+  const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;
+  const M = {};
+  for (const k of TK) {
+    const a = Hh.k[k] ??= Object.fromEntries(FIELDS.map(f => [f, Array(Hh.t.length - 1).fill(null)]));
+    for (const f of FIELDS) { a[f] ??= Array(Hh.t.length - 1).fill(null); while (a[f].length < Hh.t.length - 1) a[f].push(null); }
+    const m = mk[k] || {}, t = T[k]; const Sx = m.S || t.circ || null; const B = t.supply && t.supply.group != null ? t.supply.group : null;
+    const rf = (S.runFlows || {})[k] || { in: 0, out: 0 };
+    const row = { B, p: m.p ?? null, mc: m.p && Sx ? m.p * Sx : null, S: Sx, oi: m.oi ?? null, F: m.F ?? null, Fi: m.Fi ?? null, R: m.R ?? null, fi: S.runFlows ? rf.in : null, fo: S.runFlows ? rf.out : null };
+    const n = Hh.t.length - 1, Tt = Hh.t.slice(0, n);
+    const b24 = at(Tt, a.B, now - cfg.windows.b24_h * H, cfg.windows.tol24_h * H), b7 = at(Tt, a.B, now - cfg.windows.b7d_h * H, cfg.windows.tol7d_h * H), o24 = at(Tt, a.oi, now - 24 * H, cfg.windows.tol24_h * H);
+    // external flows over the last 24h, only when run points cover the window
+    let fi = 0, fo = 0, first = null;
+    for (let i = 0; i < n; i++) if (Tt[i] > now - 24 * H && Hh.src[i] === 'r' && a.fi[i] != null) { fi += a.fi[i]; fo += a.fo[i]; first ??= Tt[i]; }
+    const cover = first != null && first <= now - cfg.windows.flow_cover_h * H;
+    fi += row.fi || 0; fo += row.fo || 0;
+    const mm = { B, S: Sx, dB24: b24 && b24.v > 0 && B != null ? 100 * (B / b24.v - 1) : null, dB7d: b7 && b7.v > 0 && B != null ? 100 * (B / b7.v - 1) : null, newPos: !!(b24 && b24.v === 0 && B > 0),
+      oi: row.oi, mc: row.mc, dOI24: o24 && o24.v > 0 && row.oi != null ? 100 * (row.oi / o24.v - 1) : null, F: row.F, Fint: row.Fi, R: row.R, dP24: m.p24 ?? null, dP7: m.p7 ?? null,
+      extNet24: cover && row.p ? (fi - fo) * row.p : null, extOut24: cover && row.p && fo > 0 ? '$' + Math.round(fo * row.p).toLocaleString('ru-RU') : null };
+    const sc = scores(mm, cfg);
+    Object.assign(row, { acc: sc.acc, dist: sc.dist, oip: sc.oip, sq: sc.sq });
+    for (const f of FIELDS) a[f].push(row[f] ?? null);
+    const mAge = m.pt ? now - m.pt : null;
+    M[k] = { mm, sc, row, mAge, stale: onchainStale ? 'ончейн-данные старше двух интервалов сбора' : (mAge == null ? 'нет времени котировки' : mAge > cfg.stale.market_min * 60 ? 'котировка старше ' + cfg.stale.market_min + ' мин' : null) };
+    q.assets[k] = { price: row.p != null ? 'CoinGecko' : 'нет', priceAge: mAge, supply: m.S ? 'CoinGecko' : (t.circ ? 'снимок' : 'нет'), oi: row.oi != null ? 'Binance (CoinGecko)' : 'нет перпа Binance', funding: row.F != null ? (row.Fi ? 'OKX' : 'OKX, нет интервала') : 'нет на OKX', topLS: row.R != null ? 'OKX' : 'нет на OKX', b24: b24 ? 'есть' : 'нет точки', b7d: b7 ? 'есть' : 'нет точки', oi24: o24 ? 'есть' : 'нет точки', flows24: cover ? 'есть' : 'копится' };
+  }
+  // prune
+  const cut = now - cfg.keep_days * 86400; let drop = 0; while (drop < Hh.t.length && Hh.t[drop] < cut) drop++;
+  if (drop) { Hh.t.splice(0, drop); Hh.src.splice(0, drop); for (const a of Object.values(Hh.k)) for (const f of FIELDS) a[f].splice(0, drop); }
+
+  // ---- events ----
+  const E = sig.events, made = [];
+  const groups = {}; for (const k of TK) { const g = capGroup(M[k].row.mc); if (g) (groups[g] ??= []).push(k); }
+  for (const k of TK) {
+    const { mm, sc, stale } = M[k]; if (stale) continue;
+    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev });
+  }
+  const seen = new Set(E.seenTx);
+  for (const x of S.runXfers || []) {
+    const key = '56:' + x.tx + ':' + x.li; if (seen.has(key) || !M[x.k] || M[x.k].stale) continue;
+    const p = M[x.k].row.p, B = M[x.k].row.B, usd = p ? x.v * p : null, pct = B > 0 ? 100 * x.v / B : null;
+    if (!((usd != null && usd >= cfg.events.large_usd) || (pct != null && pct >= cfg.events.large_pct))) continue;
+    seen.add(key); E.seenTx.push(key);
+    const w = S.W.wallets[x.cp], cat = w && w.toks[x.k] && w.toks[x.k].cat, lab = w && w.l ? w.l : x.cp.slice(0, 8) + '…' + x.cp.slice(-4);
+    made.push({ a: x.k, type: 'large_transfer', dir: 'neutral', score: null, tx: x.tx, li: x.li, reason: `${x.dir === 'in' ? 'в кластер пришло' : 'из кластера ушло'} ${usd != null ? '$' + Math.round(usd).toLocaleString('ru-RU') : ''}${pct != null ? ' (' + pct.toFixed(1).replace('.', ',') + '% баланса)' : ''} ${x.dir === 'in' ? 'с' : 'на'} ${lab}${cat === 'cex' ? ', биржевой адрес' : ''}` });
+  }
+  if (E.seenTx.length > 5000) E.seenTx.splice(0, E.seenTx.length - 5000);
+  for (const e of made) {
+    const g = capGroup(M[e.a].row.mc);
+    E.list.push({ id: `${e.a}-${e.type}-${now}${e.tx ? '-' + e.li : ''}`, ...e, sv: cfg.score_version, cv, ts: now, grp: g, peers: g ? groups[g].filter(x => x !== e.a) : [], m: { ...M[e.a].sc.f, acc: M[e.a].sc.acc, dist: M[e.a].sc.dist, oip: M[e.a].sc.oip, sq: M[e.a].sc.sq, p: M[e.a].row.p, mc: M[e.a].row.mc, oi: M[e.a].row.oi, dP24: M[e.a].mm.dP24 }, entry: null, out: {} });
+  }
+
+  // ---- forward test: entry = first quote after publication, exit = first quote after horizon, both within tolerance ----
+  const tol = cfg.fwd.tol_min * 60, cache = new Map(); let calls = 0;
+  const chart = async (id, days) => { const key = id + '|' + days; if (cache.has(key)) return cache.get(key); if (calls >= 24) return null; calls++; let r = null; try { const j = await cg(`/coins/${id}/market_chart?vs_currency=usd&days=${days}`); r = j.prices.map(([t, p]) => [Math.floor(t / 1000), p]); } catch (e) { } cache.set(key, r); if (!mock) await sleep(2500); return r; };
+  const peerMove = (peers, t0, t1) => { const v = []; for (const k of peers) { const a = Hh.k[k]; if (!a) continue; const x0 = at(Hh.t, a.p, t0, H), x1 = at(Hh.t, a.p, t1, H); if (x0 && x1 && x0.v > 0) v.push(100 * (x1.v / x0.v - 1)); } v.sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
+  for (const e of E.list) {
+    const id = sig.meta.ids[e.a]; if (!id) { if (!e.entry) e.entry = { na: 'нет id CoinGecko' }; continue; }
+    if (!e.entry && now - e.ts >= 5 * 60) {
+      if (now - e.ts > 20 * H) e.entry = { na: 'котировки после сигнала не получены' };
+      else { const c5 = await chart(id, 1); if (c5) { const x = firstAfter(c5, e.ts, tol); e.entry = x ? { ts: x.ts, p: x.p, res: '5m' } : (c5.length && c5[c5.length - 1][0] > e.ts + tol ? { na: 'нет котировки в пределах ' + cfg.fwd.tol_min + ' мин' } : null); } }
+    }
+    if (!e.entry || e.entry.na) continue;
+    for (const h of cfg.fwd.h) {
+      if (e.out[h]) continue; const due = e.ts + h * H; if (now < due) continue;
+      if (now - due > 20 * H) { e.out[h] = { na: 'горизонт пропущен' }; continue; }
+      const c5 = await chart(id, 1); if (!c5) continue;
+      const x = firstAfter(c5, due, tol);
+      if (!x) { if (c5.length && c5[c5.length - 1][0] > due + tol) e.out[h] = { na: 'нет котировки в пределах ' + cfg.fwd.tol_min + ' мин' }; continue; }
+      const days = Math.min(90, Math.ceil((now - e.entry.ts) / 86400) + 1);
+      const path = await chart(id, days); const pp = (path || []).filter(([t]) => t >= e.entry.ts && t <= x.ts).map(([, p]) => p).concat([x.p]);
+      const ex = excursions(e.dir, e.entry.p, pp);
+      const b5 = await chart('bitcoin', 1); const b0 = b5 && (path ? null : null);
+      const bA = await chart('bitcoin', days), bs = bA && at(bA.map(z => z[0]), bA.map(z => z[1]), e.entry.ts, H), be = b5 && firstAfter(b5, due, tol);
+      e.out[h] = { ts: x.ts, p: x.p, r: e.dir === 'neutral' ? 100 * (x.p / e.entry.p - 1) : ret(e.dir, e.entry.p, x.p), mfe: ex.mfe, mae: ex.mae, res: days > 1 ? '5m / путь 1h' : '5m', btc: bs && be ? 100 * (be.p / bs.v - 1) : null, grp: peerMove(e.peers || [], e.entry.ts, x.ts) };
+    }
+  }
+  const st = stats(E.list, cfg);
+
+  // ---- telegram (off by default; token and chat id only from environment) ----
+  let tg = 'выключен';
+  const TG = cfg.telegram, tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (TG.enabled && tok && chat && made.length) {
+    let sent = 0;
+    for (const e of made) {
+      if (!TG.types.includes(e.type)) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
+      const txt = `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
+      try { const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: txt, parse_mode: 'HTML', disable_web_page_preview: true }) }); if (r.ok) sent++; } catch (e) { }
+      await sleep(400);
+    }
+    tg = 'отправлено ' + sent;
+  } else if (TG.enabled) tg = !tok || !chat ? 'включен в конфиге, нет токена или chat id' : 'нет новых событий';
+
+  // ---- outputs ----
+  sig.scores = { sv: cfg.score_version, cv, ts: now, onchainTs: core.snap.ts, onchainStale, cfg, assets: Object.fromEntries(TK.map(k => [k, { ...M[k].sc, p: M[k].row.p, mc: M[k].row.mc, S: M[k].row.S, B: M[k].row.B, oi: M[k].row.oi, F: M[k].row.F, Fi: M[k].row.Fi, R: M[k].row.R, dP24: M[k].mm.dP24, dP7: M[k].mm.dP7, extNet24: M[k].mm.extNet24, mAge: M[k].mAge, stale: M[k].stale }])), stats: st, telegram: tg };
+  sig.quality = { ts: now, sv: cfg.score_version, cv, hist: { points: Hh.t.length, runs: Hh.src.filter(s => s === 'r').length, from: Hh.t[0] || null }, onchainAge, ...q };
+  return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
+}
+export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };

@@ -2,6 +2,7 @@
 // adds token transfers since the last snapshot, refreshes balances and writes the site into _site/.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { run as signalsRun, loadSig, writeSig } from './signals_run.mjs';
 
 const SITE = process.env.SITE || 'https://pumpfiction.cc/';
 const OUT = process.env.OUT || '_site';
@@ -70,7 +71,7 @@ async function readRepo() {
   const core = await j('core.json'), W = await j('wallets.json'), det = {};
   for (const c of SHARDS) det[c] = await j(`d/${c}.json`);
   const radar = await j('radar.json').catch(() => ({ ts: 0, n: 0, dec: {}, rows: [] })), journal = await j('journal.json').catch(() => ({ t: [], k: {} }));
-  return { core, W, det, radar, journal, src: 'repo' };
+  return { core, W, det, radar, journal, sig: await loadSig(f => j(f)), src: 'repo' };
 }
 async function readSite() {
   const q = '?nc=' + Date.now();
@@ -78,7 +79,7 @@ async function readSite() {
   const W = await jfetch(SITE + 'wallets.json' + q, {}, 120000), det = {};
   for (const c of SHARDS) det[c] = await jfetch(SITE + `d/${c}.json` + q, {}, 60000);
   const radar = await jfetch(SITE + 'radar.json' + q).catch(() => ({ ts: 0, n: 0, dec: {}, rows: [] })), journal = await jfetch(SITE + 'journal.json' + q).catch(() => ({ t: [], k: {} }));
-  return { core, W, det, radar, journal, src: 'site' };
+  return { core, W, det, radar, journal, sig: await loadSig(f => jfetch(SITE + f + q, {}, 60000)), src: 'site' };
 }
 function mergeJournal(a, b) {            // a: repo copy, b: live site copy
   const last = x => (x && x.t && x.t.length ? x.t[x.t.length - 1] : 0);
@@ -102,6 +103,7 @@ async function loadState() {
   } catch (e) { log('site state unavailable:', e.message); }
   if (S === repo) {
     log('state: repo, block', repo.core.snap.block);
+    try { const q = '?nc=' + Date.now(); const live = await loadSig(f => jfetch(SITE + f + q, {}, 60000)); if ((live.hist.t.length || 0) > (S.sig.hist.t.length || 0)) S.sig = live; } catch (e) { log('signal history from site unavailable:', e.message); }
     try { const q = '?nc=' + Date.now(); S.journal = mergeJournal(repo.journal, await jfetch(SITE + 'journal.json' + q)); const r = await jfetch(SITE + 'radar.json' + q); if ((r.ts || 0) > (S.radar.ts || 0)) S.radar = r; } catch (e) { }
   } else S.journal = mergeJournal(repo.journal, S.journal);
   log('journal points:', S.journal.t.length);
@@ -145,7 +147,7 @@ async function update(S) {
           const f = '0x' + l.topics[1].slice(26), t = '0x' + l.topics[2].slice(26);
           if (!(track[k].has(f) || track[k].has(t) || GN[f] || GN[t])) continue;
           const v = Number(BigInt(l.data === '0x' ? '0x0' : l.data.slice(0, 66))) / 10 ** T[k].dec;
-          if (v > 0) kept.push({ k, bn: parseInt(l.blockNumber, 16), li: parseInt(l.logIndex, 16), f, t, v });
+          if (v > 0) kept.push({ k, bn: parseInt(l.blockNumber, 16), li: parseInt(l.logIndex, 16), tx: l.transactionHash, f, t, v });
         }
       }
       if (ri % 10 === 0) log(`  ${ri}/${ranges.length} ranges, ${total} logs, ${kept.length} kept`);
@@ -158,11 +160,13 @@ async function update(S) {
   // apply
   const gfIdx = new Map(core.groupFlows.map(g => [g.t + '|' + g.a + '|' + g.g, g]));
   const edIdx = new Map(W.edges.map(e => [e.t + '|' + e.a + '|' + e.b, e]));
+  S.runFlows = {}; S.runXfers = [];
   const rec = (a, k) => { const sh = det[a[2]]; sh[a] ??= {}; sh[a][k] ??= { recent: [], cp: [] }; return sh[a][k]; };
   for (const x of kept) {
     const { k, f, t, v } = x, ts = tsOf(x.bn), tm = fmtTs(ts), day = Math.floor(ts / 86400), tok = T[k];
     // daily group flows (core addresses only)
-    const cf = CORE.has(f), ct = CORE.has(t);
+    const cf = !!GN[f], ct = !!GN[t];
+    if (cf !== ct) { const rf = (S.runFlows[k] ??= { in: 0, out: 0 }); if (ct) rf.in += v; else rf.out += v; S.runXfers.push({ k, ts, bn: x.bn, tx: x.tx, li: x.li, dir: ct ? 'in' : 'out', cp: ct ? f : t, ca: ct ? t : f, v }); }
     if (cf || ct) {
       const F = tok.flow; while (F.d0 + F.r.length <= day) F.r.push(0);
       const i = day - F.d0; if (i >= 0) { if (!F.r[i]) F.r[i] = [0, 0, 0, 0]; const r = F.r[i]; if (cf && ct) r[2] += v; else if (ct) { r[0] += v; if (t === CUST) r[3] += v; } else r[1] += v; }
@@ -318,12 +322,12 @@ async function ensureDecimals(core) {
 
 async function writeSite(S) {
   const w = (f, o) => fs.writeFile(path.join(OUT, f), typeof o === 'string' ? o : JSON.stringify(o));
-  await fs.rm(OUT, { recursive: true, force: true }); await fs.mkdir(path.join(OUT, 'd'), { recursive: true });
+  await fs.rm(OUT, { recursive: true, force: true }); await fs.mkdir(path.join(OUT, 'd'), { recursive: true }); await fs.mkdir(path.join(OUT, 'sig'), { recursive: true });
   let html = await fs.readFile('index.html', 'utf8');
   html = html.replace(/const BUILD='\d*';/, `const BUILD='${Math.floor(Date.now() / 1000)}';`);
   await w('index.html', html); await w('404.html', html);
   for (const f of ['robots.txt', 'CNAME', '.nojekyll']) { try { await fs.copyFile(f, path.join(OUT, f)); } catch (e) { } }
-  await w('core.json', S.core); await w('wallets.json', S.W); await w('radar.json', S.radar); await w('journal.json', S.journal);
+  await w('core.json', S.core); await w('wallets.json', S.W); await w('radar.json', S.radar); await w('journal.json', S.journal); await writeSig(S.sig, w);
   for (const c of SHARDS) await w(`d/${c}.json`, S.det[c]);
 }
 
@@ -375,16 +379,19 @@ let info = null, failed = null;
 try {
   if (MOCK) { for (const t of Object.values(S.core.tokens)) t.dec ??= 18; useMock(S); }
   await ensureDecimals(S.core);
-  const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det, radar: S.radar, journal: S.journal });
+  const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det, radar: S.radar, journal: S.journal, sig: S.sig });
   try { info = await update(S); validate(S, n0); }
   catch (e) { Object.assign(S, JSON.parse(backup)); throw e; }
-  try { const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
-  catch (e) { info.radarErr = e.message; log('RADAR FAILED:', e.stack || e.message); }
+  const due = !S.radar.ts || S.core.snap.ts - S.radar.ts >= 11 * 3600 || MOCK;
+  try { if (!due) throw Object.assign(new Error('skip'), { skip: true }); const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
+  catch (e) { if (e.skip) info.radarSkip = true; else { info.radarErr = e.message; log('RADAR FAILED:', e.stack || e.message); } }
+  try { info.sig = await signalsRun(S, { net, chain, mock: MOCK, log }); log('signals:', JSON.stringify(info.sig)); }
+  catch (e) { info.sigErr = e.message; log('SIGNALS FAILED:', e.stack || e.message); }
 } catch (e) { failed = e; log('UPDATE FAILED:', e.stack || e.message); }
 if (failed && process.env.GITHUB_EVENT_NAME !== 'push') { process.exitCode = 1; }
 else {
   await writeSite(S);
-  const line = failed ? `Данные не обновлены (${failed.message}), сайт собран на прежнем снимке ${S.core.snap.block}.` : `Снимок ${S.core.snap.block} (${new Date(S.core.snap.ts * 1000).toISOString().slice(0, 16)} UTC), блоки ${info.from}–${info.to}, переводов ${info.logs}, учтено ${info.kept}. Радар: ${info.radarErr ? 'не обновлен (' + info.radarErr + ')' : info.radar + ' токенов, журнал +' + info.journal}.`;
+  const line = failed ? `Данные не обновлены (${failed.message}), сайт собран на прежнем снимке ${S.core.snap.block}.` : `Снимок ${S.core.snap.block} (${new Date(S.core.snap.ts * 1000).toISOString().slice(0, 16)} UTC), блоки ${info.from}–${info.to}, переводов ${info.logs}, учтено ${info.kept}. Радар: ${info.radarSkip ? 'пропущен (раз в 12ч)' : info.radarErr ? 'не обновлен (' + info.radarErr + ')' : info.radar + ' токенов, журнал +' + info.journal}. Сигналы: ${info.sigErr ? 'ошибка (' + info.sigErr + ')' : JSON.stringify(info.sig)}.`;
   log(line);
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, line + '\n');
 }
