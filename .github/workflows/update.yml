@@ -53,3 +53,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Keeps the hourly chain alive: if no tick is waiting (cancelled, failed or never started), start one.
+  watchdog:
+    needs: build
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          n=$(gh run list --workflow tick.yml --limit 20 --json status -q '[.[] | select(.status=="waiting" or .status=="queued" or .status=="in_progress" or .status=="pending")] | length')
+          echo "active ticks: $n"
+          if [ "$n" = "0" ]; then gh workflow run tick.yml --ref main; echo "tick restarted"; fi
