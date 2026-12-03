@@ -53,5 +53,7 @@ t('data fixes are idempotent and touch only journal-seeded points', () => {
   assert.deepEqual(S2.sig.hist.t, [100, 200, 300]); assert.deepEqual(S2.sig.hist.src, ['j', 'j', 'r']);
   assert.deepEqual(S2.sig.hist.k.X, { B: [5, 6, 9], p: [1, null, 2] }); assert.deepEqual(S2.sig.hist.k.Y, { B: [7, 7, 8], p: [3, null, 4] });
   assert.equal(applyFixes(S2, f2), 0);
+  const f3 = [{ id: 'f3', fields: { p: { t: [200, 300, 999], v: { X: [1.5, 7, 1], Z: [1, 1, 1] } } } }];
+  assert.equal(applyFixes(S2, f3), 1); assert.deepEqual(S2.sig.hist.k.X.p, [1, 1.5, 2]); assert.equal(applyFixes(S2, f3), 0);
 });
 console.log(`\n${n} tests passed`);

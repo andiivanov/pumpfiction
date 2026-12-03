@@ -19,6 +19,7 @@ export async function loadSig(read) {
 // so it does not matter whether the state came from the repo or from the live site.
 //   t / B   : cluster balance at journal timestamps, recomputed from Transfer logs of the current cluster
 //   insert  : extra balance points (tokens not listed keep the previous value)
+//   fields  : values for other history series (e.g. oi) at given timestamps, only where the value is missing
 //   flow    : daily [in, out, internal, custody-in] flows per token and day number (0 = no flows that day)
 //   events  : corrected fields of already published events (the original values go to .was)
 export function applyFixes(S, fixes) {
@@ -39,6 +40,10 @@ export function applyFixes(S, fixes) {
         a[f].splice(i, 0, f === 'B' ? (fx.insert.B[k] ? fx.insert.B[k][j] : a.B[i - 1]) : null);
       }
     }
+    for (const [f, d] of Object.entries(fx.fields || {})) if (Hh) d.t.forEach((ts, j) => {   // fill gaps in other series
+      const i = Hh.t.indexOf(ts); if (i < 0) return;
+      for (const [k, vals] of Object.entries(d.v)) { const a = Hh.k[k]; if (a && Array.isArray(a[f]) && a[f][i] == null && vals[j] != null) { a[f][i] = vals[j]; n++; } }
+    });
     for (const [k, days] of Object.entries(fx.flow || {})) for (const [d, v] of Object.entries(days)) {
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
       if (JSON.stringify(F.r[i] || 0) !== JSON.stringify(v || 0)) { F.r[i] = v ? v.slice() : 0; n++; }
