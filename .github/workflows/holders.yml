@@ -1,0 +1,38 @@
+name: holders
+
+# One-off holder snapshot for tokens added without holder data (see tools/holders.mjs).
+# Runs when the script changes or by hand; commits tools/holders/<SYMBOL>.json, which the next update imports.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/holders.mjs', '.github/workflows/holders.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: holders
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Holder snapshot
+        run: node tools/holders.mjs
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "pumpfiction-bot"
+          git config user.email "pumpfiction-bot@users.noreply.github.com"
+          git add tools/holders
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Holder snapshots: $(ls tools/holders | sed 's/.json//' | tr '\n' ' ')"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push origin HEAD:main && break; sleep 5; done

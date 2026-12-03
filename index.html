@@ -490,7 +490,7 @@ const me=Math.max(...GE.map(x=>x[1]));document.getElementById('ge').innerHTML='<
 const pc=(v,b)=>b?fmt(v/b*100,1).replace('.',',')+'%':'—';
 const oiOf=m=>Object.values(m.oi).reduce((a,b)=>a+b,0);const tokOf=k=>D.tokens[k]||LT[k];
 function jnet(k,m){const J=D.journal,e=J&&J.k&&J.k[k];if(!e||!J.t.length)return null;const n=J.t.length,ts=J.t[n-1],at=ts-14*86400;let i0=-1;for(let i=0;i<n;i++)if(J.t[i]>=at&&e.b[i]!=null){i0=i;break}if(i0<0||ts-J.t[i0]<2*86400)return null;return ((m.supply.group||0)-e.b[i0])*m.price}
-function mkLight(){LT={};LK=[];for(const k of Object.keys(D.tokens)){const m=D.tokens[k];if(!m.lite)continue;LT[k]=Object.assign(m,{light:1,id:m.cgid,b:k+'USDT',circ:m.circ||m.bsc||1,max:m.max||m.circ||m.bsc||1});m.mcap=m.mcap||m.price*m.circ;delete D.tokens[k]}LK=Object.keys(LT).sort()}
+function mkLight(){LT={};LK=[];for(const k of Object.keys(D.tokens)){const m=D.tokens[k];if(!m.lite)continue;LT[k]=Object.assign(m,{light:1,id:m.cgid,b:k+'USDT',circ:m.circ||m.bsc||1,max:m.max||m.circ||m.bsc||1});m.mcap=m.mcap||m.price*m.circ;delete D.tokens[k]}LK=Object.keys(LT).sort();TK.splice(0,TK.length,...Object.keys(D.tokens))}
 const gpc=m=>Math.min(100,(m.supply.group||0)/m.circ*100);
 const pcs=v=>fmt(v,v<10?1:0).replace('.',',')+'%';
 function overview(){
@@ -562,7 +562,7 @@ ${spark(t)}
 ${scoreBlock(t)}<h4>Группа</h4>${kv('держит',amt(s.group||0)+' '+t+' · '+usd((s.group||0)*m.price))}${kv('доля оборота',pcs(gpc(m)))}${m.g0!=null&&Math.abs(s.group-m.g0)*m.price>=1000?kv('с момента снимка',(s.group>m.g0?'+':'−')+amt(Math.abs(s.group-m.g0))+' '+t+' · '+usd(Math.abs(s.group-m.g0)*m.price)):''}${kv('доля в BNB Chain',pcs((s.group||0)/b*100))}
 <h4>Предложение в BNB Chain</h4><div class="bar" style="height:10px;margin-bottom:8px">${C.map(([k,c])=>`<i style="width:${(s[k]||0)/b*100}%;background:${c}"></i>`).join('')}</div>
 ${C.filter(([k])=>(s[k]||0)/b>0.005).map(([k,c,n])=>kv(`<i class="dot" style="background:${c}"></i>${n}`,pcs((s[k]||0)/b*100))).join('')}
-${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${kv('холдеров',fmt(m.holdersN))}
+${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${m.hold?kv('холдеров найдено','от '+fmt(m.holdersN))+`<p class="note" style="margin:4px 0 0;white-space:normal">Держатели посчитаны по блокчейну ${new Date(m.hold.ts*1000).toLocaleDateString('ru-RU')}: балансы ${fmt(m.hold.cand)} адресов — известных кошельков платформы и тех, кто двигал токен ${m.hold.days} дн. Командные кошельки не размечены.</p>`:kv('холдеров',fmt(m.holdersN))}
 ${futBlock(t)}
 ${u?`<h4>Разлоки</h4><p style="margin:0;font-size:13px">${esc(u[1])}</p><p class="note" style="margin:6px 0 0">${esc(u[2])} · <a href="${esc(u[3])}" target="_blank" rel="noopener">источник</a></p>`:''}
 ${pats.length?`<h4>Паттерны</h4>${pats.map(p=>`<div class="kv"><button class="lnk" data-p="${PAT.indexOf(p)}" style="text-align:left">${esc(p.t)}</button></div>`).join('')}`:''}

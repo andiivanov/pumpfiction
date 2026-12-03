@@ -317,6 +317,37 @@ async function addLite(S) {
   return { added, miss, pts };
 }
 
+
+// ---------- holder snapshots for lite tokens (tools/holders/<SYMBOL>.json from holders.mjs) ----------
+async function importHolders(S) {
+  const dir = new URL('./holders/', import.meta.url); let files = [];
+  try { files = (await fs.readdir(dir)).filter(f => f.endsWith('.json')); } catch (e) { return null; }
+  const { core, W, det } = S, GN = { ...core.groupAddr, ...(core.extra || {}) }, done = [];
+  for (const f of files) {
+    const H = JSON.parse(await fs.readFile(new URL(f, dir), 'utf8')), k = H.k, tok = core.tokens[k];
+    if (!tok || !tok.lite || tok.ca.toLowerCase() !== H.ca.toLowerCase()) continue;
+    for (const h of H.holders) {
+      const w = W.wallets[h.a] ??= { a: h.a, l: h.l || '', g: GN[h.a] || '', p: { fund: '', fa: '', first: '', ntx: null, mc: null, isC: !!h.isC, ca: '' }, toks: {} };
+      w.toks[k] = { r: h.r, amt: h.amt, pct: h.pct, cat: h.cat, ntxTok: h.ntx, gf: h.gf || {}, full200: false };
+      if (h.recent.length || h.cp.length) { const sh = det[h.a[2]]; sh[h.a] ??= {}; sh[h.a][k] = { recent: h.recent, cp: h.cp }; }
+      for (const [g, r] of Object.entries(h.gf || {})) core.groupFlows.push({ t: k, a: h.a, g, ...r });
+    }
+    W.edges.push(...H.edges);
+    delete tok.lite; tok.holdersN = H.nonzero; tok.hold = { ts: H.ts, days: H.scanDays, cand: H.candidates }; tok.nTx = (tok.nTx || 0) + H.transfers;
+    done.push(k);
+  }
+  if (!done.length) return null;
+  // cross-token wallets
+  const EXr = /Binance(?!: Alpha)|Gate|KuCoin|MEXC|Bitget|OKX|Bybit|Kraken|LBank|Cobo|Bitpanda|Ourbit|HTX|Huobi|Crypto\.com|Bitmart|BingX|Upbit|Aster|Token Hub|Deposit|Hot Wallet|Withdraw/i;
+  const DXr = /Pancake|Uniswap|Router|Pool|Vault|1inch|Proxy|Alpha|Kyber|LI\.FI|Mayan|Transit|Bridge|Aggregat|Swap|Diamond|Executor|Presail/i;
+  W.multi = Object.values(W.wallets).filter(w => Object.keys(w.toks).length >= 2 && !(w.l && (EXr.test(w.l) || DXr.test(w.l))))
+    .map(w => ({ a: w.a, g: w.g, l: w.l, toks: Object.fromEntries(Object.entries(w.toks).map(([k, r]) => [k, [r.r, r.amt]])), ntx: w.p.ntx, mc: w.p.mc }))
+    .sort((p, q) => Object.keys(q.toks).length - Object.keys(p.toks).length);
+  core.nW = Object.keys(W.wallets).length;
+  log('holders imported:', done.join(', '));
+  return done;
+}
+
 // ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
 const net = {
   async cg(pathq) {
@@ -460,13 +491,15 @@ function useMock(S) {
 const S = await loadState();
 let liteInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { liteInfo = await addLite(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('LITE ADD FAILED:', e.stack || e.message); } }
+let holdInfo = null;
+if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det }); try { holdInfo = await importHolders(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('HOLDERS IMPORT FAILED:', e.stack || e.message); } }
 const n0 = { nW: Object.keys(S.W.wallets).length, nT: Object.keys(S.core.tokens).length };
 let info = null, failed = null;
 try {
   if (MOCK) { for (const t of Object.values(S.core.tokens)) t.dec ??= 18; useMock(S); }
   await ensureDecimals(S.core);
   const backup = JSON.stringify({ core: S.core, W: S.W, det: S.det, radar: S.radar, journal: S.journal, sig: S.sig });
-  try { info = await update(S); validate(S, n0); if (liteInfo) info.lite = liteInfo; }
+  try { info = await update(S); validate(S, n0); if (liteInfo) info.lite = liteInfo; if (holdInfo) info.holders = holdInfo; }
   catch (e) { Object.assign(S, JSON.parse(backup)); throw e; }
   const due = !S.radar.ts || S.core.snap.ts - S.radar.ts >= 11 * 3600 || MOCK;
   try { if (!due) throw Object.assign(new Error('skip'), { skip: true }); const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
