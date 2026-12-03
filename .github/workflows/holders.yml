@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: holders
@@ -36,3 +37,11 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -m "Holder snapshots: $(ls tools/holders | sed 's/.json//' | tr '\n' ' ')"
           for i in 1 2 3; do git pull --rebase -q origin main && git push origin HEAD:main && break; sleep 5; done
+      - name: Import now, continue if tokens are left
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run update.yml --ref main || true
+          if [ -f /tmp/holders_more ]; then gh workflow run holders.yml --ref main; fi

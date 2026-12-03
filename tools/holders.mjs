@@ -74,7 +74,7 @@ const fmt = ts => { const d = new Date(ts * 1000), z = n => String(n).padStart(2
 
 const START = Date.now(), BUDGET = +(process.env.BUDGET_MIN || 120) * 60000;
 await pool(todo, 3, async k => {
-  if (Date.now() - START > BUDGET) { log(k + ': skipped, time budget used'); return; }
+  if (Date.now() - START > BUDGET) { log(k + ': skipped, time budget used'); await fs.writeFile('/tmp/holders_more', '1'); return; }
   const t = core.tokens[k], ca = t.ca, dec = t.dec ?? 18, t0 = Date.now(), tm = {};
   // 1. transfers in the scan window
   const ranges = []; for (let a = from; a <= head; a += 5000) ranges.push([a, Math.min(head, a + 4999)]);
