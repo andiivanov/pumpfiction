@@ -385,9 +385,9 @@ try {
   const due = !S.radar.ts || S.core.snap.ts - S.radar.ts >= 11 * 3600 || MOCK;
   try { if (!due) throw Object.assign(new Error('skip'), { skip: true }); const rows = await radar(S); info.radar = rows.length; info.journal = journal(S, rows); log(`radar: ${rows.length} tokens of ${S.radar.n}, journal points for ${info.journal}`); }
   catch (e) { if (e.skip) info.radarSkip = true; else { info.radarErr = e.message; log('RADAR FAILED:', e.stack || e.message); } }
-  try { const fixes = JSON.parse(await fs.readFile(new URL('./fixes.json', import.meta.url), 'utf8').catch(() => '[]')); const nf = MOCK ? 0 : applyFixes(S, fixes); if (nf) log('fixes applied:', nf); }
+  try { const fixes = JSON.parse(await fs.readFile(new URL('./fixes.json', import.meta.url), 'utf8').catch(() => '[]')); const nf = MOCK ? 0 : applyFixes(S, fixes); if (nf) { log('fixes applied:', nf); info.fixed = nf; } }
   catch (e) { log('FIXES FAILED:', e.message); }
-  try { info.sig = await signalsRun(S, { net, chain, mock: MOCK, log }); log('signals:', JSON.stringify(info.sig)); }
+  try { info.sig = await signalsRun(S, { net, chain, mock: MOCK, log, force: !!info.fixed }); log('signals:', JSON.stringify(info.sig)); }
   catch (e) { info.sigErr = e.message; log('SIGNALS FAILED:', e.stack || e.message); }
 } catch (e) { failed = e; log('UPDATE FAILED:', e.stack || e.message); }
 if (failed && process.env.GITHUB_EVENT_NAME !== 'push') { process.exitCode = 1; }

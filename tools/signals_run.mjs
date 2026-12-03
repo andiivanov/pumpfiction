@@ -61,7 +61,7 @@ export async function writeSig(sig, w) {
   await w('sig/scores.json', sig.scores); await w('sig/quality.json', sig.quality);
 }
 
-export async function run(S, { net, mock, log }) {
+export async function run(S, { net, mock, log, force }) {
   const cfg = validateConfig(JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8')));
   const sig = S.sig ??= EMPTY(); const { core } = S, T = core.tokens, TK = Object.keys(T);
   const CL = [...Object.keys(core.groupAddr), ...Object.keys(core.extra || {})], cv = clusterVersion(CL);
@@ -111,7 +111,7 @@ export async function run(S, { net, mock, log }) {
     q.notes.push('история балансов до запуска v1.0 взята из ончейн-журнала (дневные точки)');
   }
   const last = Hh.t.length ? Hh.t[Hh.t.length - 1] : 0;
-  if (now - last < runS * 0.5) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
+  if (now - last < runS * 0.5 && !force) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
   Hh.t.push(now); Hh.src.push('r');
   const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;
   const M = {};
