@@ -11,6 +11,7 @@ export async function loadSig(read) {
   try { S.hist = await read('sig/hist.json'); } catch (e) { }
   try { S.events = await read('sig/events.json'); } catch (e) { }
   try { S.meta = await read('sig/meta.json'); } catch (e) { }
+  try { S.scores = await read('sig/scores.json'); S.quality = await read('sig/quality.json'); } catch (e) { }
   S.hist.k ??= {}; S.hist.src ??= []; S.events.state ??= {}; S.events.seenTx ??= []; S.meta.ids ??= {};
   return S;
 }
