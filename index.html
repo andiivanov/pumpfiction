@@ -183,6 +183,16 @@ a{text-decoration-color:var(--line2)}
 .side{top:12px;max-height:calc(100vh - 24px)}
 @media(max-width:900px){.top .kpis{order:5;flex-basis:100%;justify-content:flex-start}.top .meta{order:6;flex-basis:100%;margin:0}.theme{order:2;margin-left:auto}.tabs{order:7;flex-basis:100%;overflow-x:auto}.top .brk{display:none}}
 @media(max-width:600px){.scroll{background:transparent;box-shadow:none;border-radius:0}.stack tbody tr{padding:12px 4px}.kpi b{font-size:20px}}
+
+/* stable header: same geometry on every tab */
+html{scrollbar-gutter:stable}
+.top{display:grid!important;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:12px 16px}
+.top h1{grid-column:1}.top .kpis{grid-column:2;flex:none}.top .meta{grid-column:3;justify-self:end;white-space:nowrap}.theme{grid-column:4}
+.top .brk{display:none}.top .tabs{grid-column:1/-1;justify-self:start;max-width:100%}
+.tabs a:focus{outline:none}.tabs a:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--acc)}
+.seg button:focus{outline:none}
+main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-top:0}
+@media(max-width:900px){.top{grid-template-columns:1fr auto}.top .kpis,.top .meta{grid-column:1/-1;justify-self:start;justify-content:flex-start}.theme{grid-column:2;grid-row:1}}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -214,7 +224,7 @@ a{text-decoration-color:var(--line2)}
 </div>
 </section>
 <section class="view" id="v-wallets">
-<div class="controls" style="margin-top:20px"><span class="chips"></span>
+<div class="controls"><span class="chips"></span>
 <input id="q" type="search" placeholder="Адрес или метка, по всем токенам" aria-label="Поиск по адресу">
 <select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select><button class="btn csv" data-csv="wt" style="margin-left:auto">CSV</button>
 </div>
@@ -224,7 +234,7 @@ a{text-decoration-color:var(--line2)}
 </div>
 </section>
 <section class="view" id="v-graph">
-<div class="controls" style="margin-top:20px;align-items:center"><span class="chips"></span><div class="seg" id="gseg" style="margin:0"><button data-m="g" class="on">Граф</button><button data-m="c">Кластеры</button></div></div>
+<div class="controls" style="align-items:center"><span class="chips"></span><div class="seg" id="gseg" style="margin:0"><button data-m="g" class="on">Граф</button><button data-m="c">Кластеры</button></div></div>
 <div class="grid2">
 <div>
 <div id="gwrap">
