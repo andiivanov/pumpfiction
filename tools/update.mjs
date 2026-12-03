@@ -376,6 +376,28 @@ async function labelContracts(S) {
   return n;
 }
 
+
+// ---------- large holders from the initial distribution (tools/holders/extra.json) ----------
+// Mint recipients and the addresses they distributed to in the first two days after deployment, kept when they still
+// hold at least 0.05% of the BNB Chain supply. They are mostly vesting, treasury and team wallets that never move
+// and so are missing from the 3-day transfer scan.
+async function importExtra(S) {
+  let X; try { X = JSON.parse(await fs.readFile(new URL('./holders/extra.json', import.meta.url), 'utf8')); } catch (e) { return null; }
+  const { core, W } = S, GN = { ...core.groupAddr, ...(core.extra || {}) }, done = [];
+  for (const [k, e] of Object.entries(X.tokens || {})) {
+    const tok = core.tokens[k]; if (!tok || tok.lite || !tok.hold || tok.hold.extra != null) continue;
+    let n = 0;
+    for (const [a, amt, isC] of e.keep) {
+      const w = W.wallets[a] ??= { a, l: '', g: GN[a] || '', p: { fund: '', fa: '', first: '', ntx: null, mc: null, isC: !!isC, ca: '' }, toks: {} };
+      if (w.toks[k]) continue;
+      w.toks[k] = { r: 0, amt, pct: 0, cat: GN[a] ? 'group' : 'other', ntxTok: 0, gf: {}, full200: false, init: 1 }; n++;
+    }
+    tok.hold.extra = n; tok.hold.deploy = e.dep; done.push(k + ':' + n);
+  }
+  if (done.length) { core.nW = Object.keys(W.wallets).length; log('initial-distribution holders:', done.join(', ')); }
+  return done;
+}
+
 // ---------- radar: every Binance-perp token on BNB Chain the group holds ----------
 const net = {
   async cg(pathq) {
@@ -521,6 +543,7 @@ let liteInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { liteInfo = await addLite(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('LITE ADD FAILED:', e.stack || e.message); } }
 let holdInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det }); try { holdInfo = await importHolders(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('HOLDERS IMPORT FAILED:', e.stack || e.message); } }
+if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W }); try { await importExtra(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('EXTRA HOLDERS FAILED:', e.stack || e.message); } }
 if (!MOCK) { try { await labelContracts(S); } catch (e) { log('CONTRACT LABELS FAILED:', e.message); } }
 const n0 = { nW: Object.keys(S.W.wallets).length, nT: Object.keys(S.core.tokens).length };
 let info = null, failed = null;
