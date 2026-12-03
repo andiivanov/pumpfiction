@@ -11,5 +11,5 @@
   "stale": { "market_min": 15, "onchain_runs": 2 },
   "fwd": { "h": [24, 72, 168], "tol_min": 15, "min_n": 30 },
   "keep_days": 40,
-  "telegram": { "enabled": false, "types": ["silent_accumulation", "balance_growth", "distribution_warning", "oi_expansion", "squeeze_setup", "large_transfer", "new_position"], "watchlist": [], "threshold": 70, "cooldown_h": 12 }
+  "telegram": { "enabled": true, "types": ["silent_accumulation", "balance_growth", "distribution_warning", "oi_expansion", "squeeze_setup", "large_transfer", "new_position"], "watchlist": [], "threshold": 70, "cooldown_h": 12 }
 }
