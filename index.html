@@ -195,6 +195,7 @@ main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-
 @media(max-width:900px){.top{grid-template-columns:1fr auto}.top .kpis,.top .meta{grid-column:1/-1;justify-self:start;justify-content:flex-start}.theme{grid-column:2;grid-row:1}}
 #now th.n,#now td.n{text-align:center}#now td.n:nth-child(2){text-align:left}#now th.n[data-k=n]{text-align:left;padding-left:12px}
 .controls{min-height:48px;align-items:center}#hseg{margin-bottom:12px}
+.btn.csv{width:34px;height:34px;min-height:0;padding:0;display:inline-grid;place-items:center;border-radius:50%;color:var(--mute);background:transparent;box-shadow:none}.btn.csv:hover{color:var(--ink);background:var(--hover)}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -218,7 +219,7 @@ main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-
 <section class="view" id="v-signals">
 <div class="grid2">
 <div>
-<div class="lrow"><div class="seg" id="sseg" style="margin:0"></div><button class="btn csv" data-csv="now">CSV</button></div>
+<div class="lrow"><div class="seg" id="sseg" style="margin:0"></div><button class="btn csv" data-csv="now" title="Скачать таблицу (CSV)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button></div>
 <div class="scroll"><table id="now" class="stack"></table></div>
 <p class="note" style="margin-top:10px">Счет из 10 баллов. <a href="#history">Как считается и как сработал бы раньше</a></p>
 </div>
@@ -228,7 +229,7 @@ main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-
 <section class="view" id="v-wallets">
 <div class="controls"><span class="chips"></span>
 <input id="q" type="search" placeholder="Адрес или метка, по всем токенам" aria-label="Поиск по адресу">
-<select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select><button class="btn csv" data-csv="wt" style="margin-left:auto">CSV</button>
+<select id="fc" aria-label="Категория"><option value="">Все</option><option value="group">Группа</option><option value="linked">Получали от бота</option><option value="team">Команда</option><option value="other">Прочие</option><option value="cex">Биржи</option><option value="dex">Пулы и Alpha</option><option value="multi">В нескольких токенах</option></select><button class="btn csv" data-csv="wt" style="margin-left:auto" title="Скачать таблицу (CSV)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
 </div>
 <div class="grid2">
 <div class="scroll"><table id="wt" class="stack"></table><p class="note" id="wnote"></p></div>
@@ -266,12 +267,12 @@ main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-
 <ul class="note" style="max-width:86ch;font-family:Inter;margin:8px 0 0;padding-left:18px"><li>счет пересчитан на каждый день с 25.09 по 18.11.2026 только по данным, известным на этот день; памп — рост цены закрытия от 50% за 14 дней;</li><li>высокий счет чаще встречается уже во время роста, поэтому доля по дням завышает пользу для входа;</li><li>веса подобраны на этом же отрезке, проверки на новых данных еще не было;</li><li>баланс группы на прошлые даты восстановлен обратным счетом от текущего;</li><li>открытый интерес и расклад счетов — история Bybit, приведенная к общему объему; у AIN и STAR этих данных нет;</li><li>выборка — 30 токенов и 55 дней, пампы идут сериями у одних токенов.</li></ul></details>
 </div><!--BT1--><!--HS-->
 <div class="hs" data-h="jr" hidden><p class="note" style="font-family:Inter;margin:0 0 8px;max-width:86ch">Смены этапа по каждому токену и что было с ценой после. До 02.12 восстановлено по истории, дальше записывается при каждом обновлении.</p><div class="scroll"><table id="jr" class="stack"></table></div></div>
-<div class="hs" data-h="pumps" hidden><button class="btn csv" data-csv="pumps">CSV</button><div class="scroll"><table id="pumps" class="stack"></table></div><h3 style="font-size:15px;margin:24px 0 8px">Выводы</h3><div id="tlx" style="max-width:80ch;color:var(--ink2)"></div></div>
+<div class="hs" data-h="pumps" hidden><div class="scroll"><table id="pumps" class="stack"></table></div><h3 style="font-size:15px;margin:24px 0 8px">Выводы</h3><div id="tlx" style="max-width:80ch;color:var(--ink2)"></div></div>
 <div class="hs" data-h="pat" hidden><div id="pats"></div></div>
-<div class="hs" data-h="futs" hidden><button class="btn csv" data-csv="futs">CSV</button><div class="scroll"><table id="futs" class="stack"></table></div></div>
+<div class="hs" data-h="futs" hidden><div class="scroll"><table id="futs" class="stack"></table></div></div>
 <div class="hs" data-h="grp" hidden>
 <p style="max-width:70ch;color:var(--ink2);margin:0 0 20px">Профессиональный маркет-мейкер: около $0,5 млрд в BTC, золоте, стейблах и десятках токенов Binance Alpha. Название фирмы ончейн не видно.</p>
-<button class="btn csv" data-csv="gw">CSV</button><div class="scroll"><table id="gw" class="stack"></table></div>
+<div class="scroll"><table id="gw" class="stack"></table></div>
 <p class="note" style="margin-top:8px">Оценки BscScan и Etherscan на 02.12.2026, 12:10 UTC. Для неликвидных токенов они могут быть неточными.</p>
 <div class="grid2 two" style="margin-top:28px"><div><h4 class="note" style="margin:0 0 6px">BNB CHAIN, ТОП ПОЗИЦИЙ</h4><table id="gb"></table></div><div><h4 class="note" style="margin:0 0 6px">ETHEREUM, ТОП ПОЗИЦИЙ</h4><table id="ge"></table></div></div>
 </div>
@@ -302,7 +303,7 @@ main{padding-top:20px}.view>.controls:first-child,.view>.seg:first-child{margin-
 <li>группа — кастоди 0x543714, бот 0xED9Ab5, хранилища 0x4cAd1e и 0xaDFffc, оператор и кошелек комиссий</li>
 <li>отбор: через адреса маркет-мейкера прошло 785 токенов; в анализе все, где у него есть позиция и есть перп на Binance Futures. Капитализация не критерий. AEON взят как исключение: перпа на Binance у него нет, только на Bybit, Bitget и Aster</li>
 </ul>
-<button class="btn csv" data-csv="excl">CSV</button><div class="scroll" style="margin-top:14px"><table id="excl" class="stack"></table></div>
+<div class="scroll" style="margin-top:14px"><table id="excl" class="stack"></table></div>
 </div>
 </section>
 </main>
