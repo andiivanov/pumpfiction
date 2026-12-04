@@ -1,3 +1,4 @@
+import { sync as tgSync, wants as tgWants } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
 import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursions, firstAfter, stats, capGroup } from './signals.mjs';
@@ -111,17 +112,9 @@ export async function run(S, { net, mock, log, force }) {
     q.notes.push('история балансов до запуска v1.0 взята из ончейн-журнала (дневные точки)');
   }
   const last = Hh.t.length ? Hh.t[Hh.t.length - 1] : 0;
-  // ---- telegram setup: chat id from the secret, or found once via getUpdates (user pressed Start in the bot), hello sent once ----
-  const tgTok = process.env.TELEGRAM_BOT_TOKEN; sig.meta.tg ??= {};
-  if (tgTok && !mock && cfg.telegram.enabled) {
-    try {
-      let chat = process.env.TELEGRAM_CHAT_ID || sig.meta.tg.chat;
-      if (!chat) { const u = await (await fetch(`https://api.telegram.org/bot${tgTok}/getUpdates`)).json(); const m = (u.result || []).map(x => x.message || x.channel_post || x.my_chat_member).filter(Boolean).pop(); if (m && m.chat) chat = sig.meta.tg.chat = String(m.chat.id); }
-      if (chat && !sig.meta.tg.hello) { const r = await fetch(`https://api.telegram.org/bot${tgTok}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'Pump Fiction подключен. Сюда будут приходить новые сигналы: накопление, разгрузка, сквиз, рост OI.\nhttps://pumpfiction.cc/', disable_web_page_preview: true }) }); if (r.ok) sig.meta.tg.hello = now; }
-      process.env.TELEGRAM_CHAT_ID ||= chat || '';
-      log && log('telegram:', chat ? 'chat найден' + (sig.meta.tg.hello === now ? ', приветствие отправлено' : '') : 'нет chat id: нажми Start в боте');
-    } catch (e) { log && log('telegram setup:', e.message); }
-  }
+  // ---- telegram bot: subscribers, watchlists, command replies (runs every update, even when scores are skipped) ----
+  const tgTok = process.env.TELEGRAM_BOT_TOKEN; let BOT = null;
+  if (tgTok && !mock && cfg.telegram.enabled) { try { BOT = await tgSync({ meta: sig.meta, tok: tgTok, tokens: TK, now, log }); } catch (e) { log && log('telegram:', e.message); } }
   if (now - last < runS * 0.5 && !force) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
   Hh.t.push(now); Hh.src.push('r');
   const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;
@@ -224,17 +217,17 @@ export async function run(S, { net, mock, log, force }) {
 
   // ---- telegram (off by default; token and chat id only from environment) ----
   let tg = 'выключен';
-  const TG = cfg.telegram, tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-  if (TG.enabled && tok && chat && made.length) {
-    let sent = 0;
+  const TG = cfg.telegram;
+  if (TG.enabled && BOT && made.length) {
+    let sent = 0, ev = 0;
     for (const e of made) {
       if (!TG.types.includes(e.type)) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
       const txt = `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
-      try { const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: txt, parse_mode: 'HTML', disable_web_page_preview: true }) }); if (r.ok) sent++; } catch (e) { }
-      await sleep(400);
+      ev++;
+      for (const [chat, u] of Object.entries(BOT.st.subs)) if (tgWants(u, e.a)) { try { if (await BOT.send(chat, txt)) sent++; } catch (x) { } }
     }
-    tg = 'отправлено ' + sent;
-  } else if (TG.enabled) tg = !tok || !chat ? 'включен в конфиге, нет токена или chat id' : 'нет новых событий';
+    BOT.save(); tg = `событий ${ev}, сообщений ${sent}, подписчиков ${BOT.active}`;
+  } else if (TG.enabled) tg = !BOT ? 'включен в конфиге, нет токена' : `подписчиков ${BOT.active}, новых событий нет`;
 
   // ---- outputs ----
   sig.scores = { sv: cfg.score_version, cv, ts: now, onchainTs: core.snap.ts, onchainStale, cfg, assets: Object.fromEntries(TK.map(k => [k, { ...M[k].sc, p: M[k].row.p, mc: M[k].row.mc, S: M[k].row.S, B: M[k].row.B, oi: M[k].row.oi, F: M[k].row.F, Fi: M[k].row.Fi, R: M[k].row.R, dP24: M[k].mm.dP24, dP7: M[k].mm.dP7, extNet24: M[k].mm.extNet24, mAge: M[k].mAge, stale: M[k].stale }])), stats: st, telegram: tg };
