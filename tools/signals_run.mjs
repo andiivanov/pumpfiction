@@ -111,6 +111,17 @@ export async function run(S, { net, mock, log, force }) {
     q.notes.push('история балансов до запуска v1.0 взята из ончейн-журнала (дневные точки)');
   }
   const last = Hh.t.length ? Hh.t[Hh.t.length - 1] : 0;
+  // ---- telegram setup: chat id from the secret, or found once via getUpdates (user pressed Start in the bot), hello sent once ----
+  const tgTok = process.env.TELEGRAM_BOT_TOKEN; sig.meta.tg ??= {};
+  if (tgTok && !mock && cfg.telegram.enabled) {
+    try {
+      let chat = process.env.TELEGRAM_CHAT_ID || sig.meta.tg.chat;
+      if (!chat) { const u = await (await fetch(`https://api.telegram.org/bot${tgTok}/getUpdates`)).json(); const m = (u.result || []).map(x => x.message || x.channel_post || x.my_chat_member).filter(Boolean).pop(); if (m && m.chat) chat = sig.meta.tg.chat = String(m.chat.id); }
+      if (chat && !sig.meta.tg.hello) { const r = await fetch(`https://api.telegram.org/bot${tgTok}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'Pump Fiction подключен. Сюда будут приходить новые сигналы: накопление, разгрузка, сквиз, рост OI.\nhttps://pumpfiction.cc/', disable_web_page_preview: true }) }); if (r.ok) sig.meta.tg.hello = now; }
+      process.env.TELEGRAM_CHAT_ID ||= chat || '';
+      log && log('telegram:', chat ? 'chat найден' + (sig.meta.tg.hello === now ? ', приветствие отправлено' : '') : 'нет chat id: нажми Start в боте');
+    } catch (e) { log && log('telegram setup:', e.message); }
+  }
   if (now - last < runS * 0.5 && !force) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
   Hh.t.push(now); Hh.src.push('r');
   const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;
