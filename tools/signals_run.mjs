@@ -144,19 +144,36 @@ export async function run(S, { net, mock, log, force }) {
 
   // ---- events ----
   const E = sig.events, made = [];
+  { // older runs stored every large transfer separately: fold them into one event per token, run and direction
+    const keep = [], idx = new Map();
+    for (const e of E.list) {
+      if (e.type !== 'large_transfer' || e.n) { keep.push(e); continue; }
+      const dir = /^в кластер/.test(e.reason) ? 'in' : 'out', key = e.a + '|' + e.ts + '|' + dir, f = idx.get(key);
+      const usd = +((e.reason.match(/\$([\d\s ]+)/) || [])[1] || '0').replace(/\D/g, '');
+      if (!f) { e.n = 1; e.usd = usd; idx.set(key, e); keep.push(e); }
+      else { f.n++; f.usd += usd; f.reason = `${dir === 'in' ? 'в кластер пришло' : 'из кластера ушло'} $${f.usd.toLocaleString('ru-RU')} за ${f.n} перевод${f.n % 10 >= 2 && f.n % 10 <= 4 && (f.n % 100 < 10 || f.n % 100 >= 20) ? 'а' : 'ов'}; перевод не доказывает сделку`; }
+    }
+    E.list = keep;
+  }
   const groups = {}; for (const k of TK) { const g = capGroup(M[k].row.mc); if (g) (groups[g] ??= []).push(k); }
   for (const k of TK) {
     const { mm, sc, stale } = M[k]; if (stale) continue;
     for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev });
   }
-  const seen = new Set(E.seenTx);
+  // large transfers: one event per token and direction per run (several transfers of one operation are not separate signals)
+  const seen = new Set(E.seenTx), agg = new Map();
   for (const x of S.runXfers || []) {
     const key = '56:' + x.tx + ':' + x.li; if (seen.has(key) || !M[x.k] || M[x.k].stale) continue;
-    const p = M[x.k].row.p, B = M[x.k].row.B, usd = p ? x.v * p : null, pct = B > 0 ? 100 * x.v / B : null;
-    if (!((usd != null && usd >= cfg.events.large_usd) || (pct != null && pct >= cfg.events.large_pct))) continue;
     seen.add(key); E.seenTx.push(key);
-    const w = S.W.wallets[x.cp], cat = w && w.toks[x.k] && w.toks[x.k].cat, lab = w && w.l ? w.l : x.cp.slice(0, 8) + '…' + x.cp.slice(-4);
-    made.push({ a: x.k, type: 'large_transfer', dir: 'neutral', score: null, tx: x.tx, li: x.li, reason: `${x.dir === 'in' ? 'в кластер пришло' : 'из кластера ушло'} ${usd != null ? '$' + Math.round(usd).toLocaleString('ru-RU') : ''}${pct != null ? ' (' + pct.toFixed(1).replace('.', ',') + '% баланса)' : ''} ${x.dir === 'in' ? 'с' : 'на'} ${lab}${cat === 'cex' ? ', биржевой адрес' : ''}` });
+    const g = agg.get(x.k + '|' + x.dir) || { k: x.k, dir: x.dir, v: 0, n: 0, cps: new Map(), tx: x.tx, li: x.li };
+    g.v += x.v; g.n++; g.cps.set(x.cp, (g.cps.get(x.cp) || 0) + x.v); agg.set(x.k + '|' + x.dir, g);
+  }
+  for (const g of agg.values()) {
+    const p = M[g.k].row.p, B = M[g.k].row.B, usd = p ? g.v * p : null, pct = B > 0 ? 100 * g.v / B : null;
+    if (!((usd != null && usd >= cfg.events.large_usd) || (pct != null && pct >= cfg.events.large_pct))) continue;
+    const top = [...g.cps.entries()].sort((a, b) => b[1] - a[1]), cp = top[0][0], w = S.W.wallets[cp], lab = w && w.l ? w.l : cp.slice(0, 8) + '…' + cp.slice(-4);
+    const who = top.length > 1 ? `${top.length} адресов, больше всего ${g.dir === 'in' ? 'с' : 'на'} ${lab}` : `${g.dir === 'in' ? 'с' : 'на'} ${lab}`;
+    made.push({ a: g.k, type: 'large_transfer', dir: 'neutral', score: null, tx: g.tx, li: g.li, n: g.n, reason: `${g.dir === 'in' ? 'в кластер пришло' : 'из кластера ушло'} ${usd != null ? '$' + Math.round(usd).toLocaleString('ru-RU') : ''}${pct != null ? ' (' + pct.toFixed(1).replace('.', ',') + '% баланса)' : ''}${g.n > 1 ? ' за ' + g.n + ' перевод' + (g.n % 10 === 1 && g.n % 100 !== 11 ? '' : g.n % 10 >= 2 && g.n % 10 <= 4 && (g.n % 100 < 10 || g.n % 100 >= 20) ? 'а' : 'ов') : ''} ${who}; перевод не доказывает сделку` });
   }
   if (E.seenTx.length > 5000) E.seenTx.splice(0, E.seenTx.length - 5000);
   for (const e of made) {
@@ -169,6 +186,7 @@ export async function run(S, { net, mock, log, force }) {
   const chart = async (id, days) => { const key = id + '|' + days; if (cache.has(key)) return cache.get(key); if (calls >= 24) return null; calls++; let r = null; try { const j = await cg(`/coins/${id}/market_chart?vs_currency=usd&days=${days}`); r = j.prices.map(([t, p]) => [Math.floor(t / 1000), p]); } catch (e) { } cache.set(key, r); if (!mock) await sleep(2500); return r; };
   const peerMove = (peers, t0, t1) => { const v = []; for (const k of peers) { const a = Hh.k[k]; if (!a) continue; const x0 = at(Hh.t, a.p, t0, H), x1 = at(Hh.t, a.p, t1, H); if (x0 && x1 && x0.v > 0) v.push(100 * (x1.v / x0.v - 1)); } v.sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
   for (const e of E.list) {
+    if (e.type === 'large_transfer') continue;   // informational, not a trade signal
     const id = sig.meta.ids[e.a]; if (!id) { if (!e.entry) e.entry = { na: 'нет id CoinGecko' }; continue; }
     if (!e.entry && now - e.ts >= 5 * 60) {
       if (now - e.ts > 20 * H) e.entry = { na: 'котировки после сигнала не получены' };
@@ -189,7 +207,9 @@ export async function run(S, { net, mock, log, force }) {
       e.out[h] = { ts: x.ts, p: x.p, r: e.dir === 'neutral' ? 100 * (x.p / e.entry.p - 1) : ret(e.dir, e.entry.p, x.p), mfe: ex.mfe, mae: ex.mae, res: days > 1 ? '5m / путь 1h' : '5m', btc: bs && be ? 100 * (be.p / bs.v - 1) : null, grp: peerMove(e.peers || [], e.entry.ts, x.ts) };
     }
   }
-  const st = stats(E.list, cfg);
+  const st = stats(E.list.filter(e => e.type !== 'large_transfer'), cfg);
+  // market snapshot back into the token data, so the page starts from the same numbers the scores used
+  for (const k of TK) { const r = M[k].row, t = core.tokens[k]; if (!t || !(r.p > 0)) continue; t.price = r.p; if (r.mc > 0) t.mcap = r.mc; if (r.oi != null) t.oi = { ...(t.oi || {}), Binance: Math.round(r.oi) }; if (M[k].mm.dP24 != null) t.chg = { ...(t.chg || {}), d1: M[k].mm.dP24, d7: M[k].mm.dP7 ?? (t.chg || {}).d7 }; }
 
   // ---- telegram (off by default; token and chat id only from environment) ----
   let tg = 'выключен';
