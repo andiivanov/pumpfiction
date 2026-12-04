@@ -222,7 +222,7 @@ export async function run(S, { net, mock, log, force }) {
     let sent = 0, ev = 0;
     for (const e of made) {
       if (!TG.types.includes(e.type)) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
-      const txt = `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
+      const txt = tgText(e, now);
       ev++;
       for (const [chat, u] of Object.entries(BOT.st.subs)) if (tgWants(u, e.a)) { try { if (await BOT.send(chat, txt)) sent++; } catch (x) { } }
     }
@@ -234,4 +234,5 @@ export async function run(S, { net, mock, log, force }) {
   sig.quality = { ts: now, sv: cfg.score_version, cv, hist: { points: Hh.t.length, runs: Hh.src.filter(s => s === 'r').length, from: Hh.t[0] || null }, onchainAge, ...q };
   return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
 }
+export const tgText = (e, now) => `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
 export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };
