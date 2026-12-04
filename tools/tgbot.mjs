@@ -56,11 +56,20 @@ export function wants(u, token) { return !u.off && (!u.w.length || u.w.includes(
 
 export async function sync({ meta, tok, tokens, now, log }) {
   const api = async (m, body) => { const r = await fetch(`https://api.telegram.org/bot${tok}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); };
-  let st = { subs: {}, offset: 0, cmds: 0 };
-  if (meta.tgs) { try { st = open(tok, meta.tgs); } catch (e) { log && log('telegram: список подписчиков не расшифрован (сменился токен?), начинаю заново'); } }
+  let st = { subs: {}, offset: 0, cmds: 0 }, listener = false;
+  try { st = open(tok, (await (await import('node:fs/promises')).readFile(new URL('../bot/subs.enc', import.meta.url), 'utf8')).trim()); listener = true; } catch (e) { }
+  if (!listener && meta.tgs) { try { st = open(tok, meta.tgs); } catch (e) { log && log('telegram: список подписчиков не расшифрован (сменился токен?), начинаю заново'); } }
   // migrate the single chat found earlier, then remove the plain chat id from public meta
   if (meta.tg && meta.tg.chat) { st.subs[meta.tg.chat] ??= { w: [], since: now }; }
   delete meta.tg;
+  if (listener) {
+    // the bot workflow answers commands and owns the subscriber file; here we only send signals
+    delete meta.tgs;
+    const send = async (chat, text) => { const r = await api('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }); await new Promise(r => setTimeout(r, 60)); return !!r.ok; };
+    const active = Object.values(st.subs).filter(s => !s.off).length;
+    log && log(`telegram: подписчиков ${active} (бот на слушателе)`);
+    return { st, send, save: () => { }, active };
+  }
   if (st.cmds < 1) {
     await api('setMyCommands', { commands: [['add', 'добавить токены в вотчлист'], ['del', 'убрать токены'], ['list', 'мой вотчлист'], ['all', 'все токены'], ['tokens', 'список токенов'], ['stop', 'отписаться'], ['help', 'помощь']].map(([command, description]) => ({ command, description })) });
     await api('setMyDescription', { description: 'Сигналы Pump Fiction по токенам BNB Chain: накопление, разгрузка, сквиз, рост OI. Нажмите Start и выберите вотчлист. Бот отвечает при ближайшем обновлении данных — до часа.' });
