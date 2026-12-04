@@ -92,3 +92,39 @@ export async function sync({ meta, tok, tokens, now, log }) {
   log && log(`telegram: подписчиков ${active}, ответов на команды ${n}`);
   return { st, send, save, active };
 }
+
+// ---- signal message ----
+const TYPES = {
+  silent_accumulation: ['🟢', 'Тихое накопление', 'Рост баланса не доказывает покупку.'],
+  balance_growth: ['🟢', 'Рост баланса группы', 'Рост баланса не доказывает покупку.'],
+  new_position: ['🆕', 'Новая позиция группы', 'Перевод не доказывает покупку.'],
+  distribution_warning: ['🔴', 'Возможная разгрузка', 'Перевод не доказывает продажу.'],
+  oi_expansion: ['🟠', 'Рост открытого интереса', 'Рост OI не показывает, в какую сторону открыты позиции.'],
+  squeeze_setup: ['⚡', 'Сетап сквиза', 'Это условия для сквиза, а не прогноз.'],
+  large_transfer: ['↔️', 'Крупный перевод', 'Перевод не доказывает сделку.'],
+};
+const num = (x, d) => x.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, ' ');
+const pct = (x, d = 1) => x == null || !isFinite(x) ? null : (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), d) + '%';
+const usd = x => x == null || !isFinite(x) ? null : x >= 1e9 ? '$' + num(x / 1e9, 2) + ' млрд' : x >= 1e6 ? '$' + num(x / 1e6, 1) + ' млн' : x >= 1e3 ? '$' + num(Math.round(x), 0) : '$' + num(x, x >= 1 ? 2 : x >= 0.01 ? 4 : 6);
+const price = x => x == null ? null : '$' + num(x, x >= 100 ? 2 : x >= 1 ? 3 : x >= 0.01 ? 4 : 6);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const when = ts => { const d = new Date(ts * 1000), z = n => String(n).padStart(2, '0'); return `${z(d.getUTCDate())}.${z(d.getUTCMonth() + 1)}, ${z(d.getUTCHours())}:${z(d.getUTCMinutes())} UTC`; };
+
+export function card(e, m, now) {
+  const [ic, name, note] = TYPES[e.type] || ['•', e.type, ''];
+  const title = e.type === 'squeeze_setup' ? `${name} ${e.dir === 'short' ? 'шортов' : 'лонгов'}` : name;
+  const L = [`${ic} <b>${esc(e.a)}</b> · ${title}`];
+  if (e.score != null) L.push(`Score <b>${Math.round(e.score)}</b> из 100${e.prio === 'high' ? ' · высокий приоритет' : ''}`);
+  L.push('');
+  const rows = [];
+  if (m.dB24 != null || m.dB7d != null) rows.push(`Баланс группы: <b>${pct(m.dB24) ?? '—'}</b> за 24 ч${m.dB7d != null ? ' · ' + pct(m.dB7d) + ' за 7 д' : ''}`);
+  if (m.C != null) rows.push(`Доля группы: ${num(m.C, m.C < 10 ? 1 : 0)}% токенов в обращении`);
+  if (m.p != null) rows.push(`Цена: ${price(m.p)}${m.dP24 != null ? ' · ' + pct(m.dP24) + ' за 24 ч' : ''}`);
+  if (m.oi != null) rows.push(`OI: ${usd(m.oi)}${m.mc > 0 ? ' · ' + num(100 * m.oi / m.mc, 0) + '% капы' : ''}${m.dOI24 != null ? ' · ' + pct(m.dOI24, 0) + ' за 24 ч' : ''}`);
+  if (m.F != null) rows.push(`Фандинг: ${(m.F > 0 ? '+' : m.F < 0 ? '−' : '') + num(Math.abs(m.F), 4)}%`);
+  if (!rows.length && e.reason) rows.push(esc(e.reason));
+  if (rows.length) L.push(...rows, '');
+  if (note) L.push(`<i>${note}</i>`);
+  L.push(`🕐 ${when(e.ts || now)}`, `<a href="https://pumpfiction.cc/signals/${encodeURIComponent(e.a)}">Открыть на Pump Fiction →</a>`);
+  return L.join('\n');
+}

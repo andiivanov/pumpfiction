@@ -1,4 +1,4 @@
-import { sync as tgSync, wants as tgWants } from './tgbot.mjs';
+import { sync as tgSync, wants as tgWants, card as tgCard } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
 import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursions, firstAfter, stats, capGroup } from './signals.mjs';
@@ -162,7 +162,7 @@ export async function run(S, { net, mock, log, force }) {
   const groups = {}; for (const k of TK) { const g = capGroup(M[k].row.mc); if (g) (groups[g] ??= []).push(k); }
   for (const k of TK) {
     const { mm, sc, stale } = M[k]; if (stale) continue;
-    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev });
+    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]) });
   }
   // large transfers: one event per token and direction per run (several transfers of one operation are not separate signals)
   const seen = new Set(E.seenTx), agg = new Map();
@@ -222,7 +222,7 @@ export async function run(S, { net, mock, log, force }) {
     let sent = 0, ev = 0;
     for (const e of made) {
       if (!TG.types.includes(e.type)) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
-      const txt = tgText(e, now);
+      const txt = tgCard(e, e.m || {}, now);
       ev++;
       for (const [chat, u] of Object.entries(BOT.st.subs)) if (tgWants(u, e.a)) { try { if (await BOT.send(chat, txt)) sent++; } catch (x) { } }
     }
@@ -230,9 +230,10 @@ export async function run(S, { net, mock, log, force }) {
   } else if (TG.enabled) tg = !BOT ? 'включен в конфиге, нет токена' : `подписчиков ${BOT.active}, новых событий нет`;
 
   // ---- outputs ----
-  sig.scores = { sv: cfg.score_version, cv, ts: now, onchainTs: core.snap.ts, onchainStale, cfg, assets: Object.fromEntries(TK.map(k => [k, { ...M[k].sc, p: M[k].row.p, mc: M[k].row.mc, S: M[k].row.S, B: M[k].row.B, oi: M[k].row.oi, F: M[k].row.F, Fi: M[k].row.Fi, R: M[k].row.R, dP24: M[k].mm.dP24, dP7: M[k].mm.dP7, extNet24: M[k].mm.extNet24, mAge: M[k].mAge, stale: M[k].stale }])), stats: st, telegram: tg };
+  sig.scores = { sv: cfg.score_version, cv, ts: now, onchainTs: core.snap.ts, onchainStale, cfg, assets: Object.fromEntries(TK.map(k => [k, { ...M[k].sc, p: M[k].row.p, mc: M[k].row.mc, S: M[k].row.S, B: M[k].row.B, oi: M[k].row.oi, F: M[k].row.F, Fi: M[k].row.Fi, R: M[k].row.R, dP24: M[k].mm.dP24, dP7: M[k].mm.dP7, dB24: M[k].mm.dB24, dB7d: M[k].mm.dB7d, dOI24: M[k].mm.dOI24, extNet24: M[k].mm.extNet24, mAge: M[k].mAge, stale: M[k].stale }])), stats: st, telegram: tg };
   sig.quality = { ts: now, sv: cfg.score_version, cv, hist: { points: Hh.t.length, runs: Hh.src.filter(s => s === 'r').length, from: Hh.t[0] || null }, onchainAge, ...q };
   return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
 }
+const tgSnap = X => { const r = X.row, m = X.mm; return { p: r.p, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
 export const tgText = (e, now) => `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
 export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };
