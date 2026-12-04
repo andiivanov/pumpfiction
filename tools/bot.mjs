@@ -21,7 +21,7 @@ let TK = await tokens() || [], tkAt = Date.now();
 let dirty = true, savedAt = 0;
 const save = () => {
   if (!dirty) return; dirty = false; savedAt = Date.now();
-  return fs.writeFile(FILE, seal(tok, st) + '\n').then(() => {
+  return fs.mkdir(new URL('../bot/', import.meta.url), { recursive: true }).then(() => fs.writeFile(FILE, seal(tok, st) + '\n').then(() => {
     for (let i = 0; i < 4; i++) {
       try {
         execSync('git add bot/subs.enc && (git diff --cached --quiet || git commit -qm "bot: subscribers [skip ci]") && git pull -q --rebase && git push -q', { stdio: 'inherit', shell: '/bin/bash' });
@@ -29,7 +29,7 @@ const save = () => {
       } catch (e) { execSync('sleep 3'); }
     }
     dirty = true;
-  });
+  })).catch(e => { dirty = true; log('сохранение:', e.message); });
 };
 
 const end = Date.now() + RUN_S * 1000; let n = 0;
