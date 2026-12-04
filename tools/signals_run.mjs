@@ -1,4 +1,4 @@
-import { sync as tgSync, wants as tgWants, card as tgCard } from './tgbot.mjs';
+import { sync as tgSync, wants as tgWants, card as tgCard, digest as tgDigest } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
 import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursions, firstAfter, stats, capGroup } from './signals.mjs';
@@ -115,6 +115,14 @@ export async function run(S, { net, mock, log, force }) {
   // ---- telegram bot: subscribers, watchlists, command replies (runs every update, even when scores are skipped) ----
   const tgTok = process.env.TELEGRAM_BOT_TOKEN; let BOT = null;
   if (tgTok && !mock && cfg.telegram.enabled) { try { BOT = await tgSync({ meta: sig.meta, tok: tgTok, tokens: TK, now, log }); } catch (e) { log && log('telegram:', e.message); } }
+  // daily digest at the first run after digest_utc (default 07 UTC = 09:00 Kyiv), so subscribers hear from the bot even on quiet days
+  if (BOT && sig.scores && sig.scores.assets) {
+    const dayKey = new Date(now * 1000).toISOString().slice(0, 10), hr = new Date(now * 1000).getUTCHours();
+    if (sig.meta.digest !== dayKey && (hr >= (cfg.telegram.digest_utc ?? 7) || process.env.DIGEST_NOW)) {
+      let n = 0; for (const [chat, u] of Object.entries(BOT.st.subs)) if (!u.off) { try { if (await BOT.send(chat, tgDigest(u, sig.scores.assets, sig.events.list || [], now, cfg.telegram.threshold))) n++; } catch (e) { } }
+      sig.meta.digest = dayKey; log && log('telegram: сводка отправлена', n);
+    }
+  }
   if (now - last < runS * 0.5 && !force) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
   Hh.t.push(now); Hh.src.push('r');
   const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;

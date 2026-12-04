@@ -23,7 +23,7 @@ export function handle(st, chat, text, tokens, now) {
   const [cmd0, ...rest] = raw.split(/\s+/); const cmd = (cmd0 || '').toLowerCase().replace(/@\w+$/, '');
   const pick = arr => { const ok = [], bad = []; for (const w of arr.join(' ').split(/[\s,;-]+/).filter(Boolean)) { const k = w.toUpperCase().replace(/^\$/, '').replace(/USDT$/, ''); (T.has(k) ? ok : bad).push(k); } return { ok: [...new Set(ok)], bad }; };
   const wlTxt = w => w.length ? w.join(', ') : 'все токены';
-  const HELP = 'Команды:\n/add EVAA JCT — добавить токены в вотчлист\n/del EVAA — убрать\n/list — мой вотчлист\n/all — получать сигналы по всем токенам\n/tokens — какие токены есть\n/stop — отписаться\n\nМожно просто прислать тикеры через пробел — они добавятся в вотчлист. Бот отвечает при ближайшем обновлении данных, это до часа.';
+  const HELP = 'Команды:\n/add EVAA JCT — добавить токены в вотчлист\n/del EVAA — убрать\n/now — сводка по активным сигналам сейчас\n/list — мой вотчлист\n/all — получать сигналы по всем токенам\n/tokens — какие токены есть\n/stop — отписаться\n\nМожно просто прислать тикеры через пробел — они добавятся в вотчлист. Бот отвечает при ближайшем обновлении данных, это до часа.';
   if (cmd === '/start') {
     const fresh = !u; u = st.subs[id] = u || { w: [], since: now };
     u.off = false;
@@ -70,11 +70,11 @@ export async function sync({ meta, tok, tokens, now, log }) {
     log && log(`telegram: подписчиков ${active} (бот на слушателе)`);
     return { st, send, save: () => { }, active };
   }
-  if (st.cmds < 1) {
-    await api('setMyCommands', { commands: [['add', 'добавить токены в вотчлист'], ['del', 'убрать токены'], ['list', 'мой вотчлист'], ['all', 'все токены'], ['tokens', 'список токенов'], ['stop', 'отписаться'], ['help', 'помощь']].map(([command, description]) => ({ command, description })) });
+  if (st.cmds < 2) {
+    await api('setMyCommands', { commands: [['now', 'сводка сигналов сейчас'], ['add', 'добавить токены в вотчлист'], ['del', 'убрать токены'], ['list', 'мой вотчлист'], ['all', 'все токены'], ['tokens', 'список токенов'], ['stop', 'отписаться'], ['help', 'помощь']].map(([command, description]) => ({ command, description })) });
     await api('setMyDescription', { description: 'Сигналы Pump Fiction по токенам BNB Chain: накопление, разгрузка, сквиз, рост OI. Нажмите Start и выберите вотчлист. Бот отвечает при ближайшем обновлении данных — до часа.' });
     await api('setMyShortDescription', { short_description: 'Сигналы pumpfiction.cc по вашему вотчлисту' });
-    st.cmds = 1;
+    st.cmds = 2;
   }
   const u = await api('getUpdates', { offset: st.offset ? st.offset + 1 : 0, timeout: 0, allowed_updates: ['message', 'my_chat_member'] });
   let n = 0;
@@ -126,5 +126,32 @@ export function card(e, m, now) {
   if (rows.length) L.push(...rows, '');
   if (note) L.push(`<i>${note}</i>`);
   L.push(`🕐 ${when(e.ts || now)}`, `<a href="https://pumpfiction.cc/signals/${encodeURIComponent(e.a)}">Открыть на Pump Fiction →</a>`);
+  return L.join('\n');
+}
+
+// ---- daily digest: what is active right now, per subscriber watchlist ----
+const SIG = [['dist', '🔴', 'разгрузка'], ['acc', '🟢', 'накопление'], ['oip', '🟠', 'OI pressure'], ['sq', '⚡', 'сквиз']];
+export function digest(u, assets, events, now, thr) {
+  const keys = (u.w.length ? u.w : Object.keys(assets)).filter(k => assets[k]);
+  const rows = [];
+  for (const k of keys) {
+    const a = assets[k]; const best = SIG.map(([f, ic, n]) => [a[f] ?? 0, ic, n, f]).sort((x, y) => y[0] - x[0])[0];
+    if (best[0] < thr && !u.w.length) continue;
+    const bits = [];
+    if (a.dB24 != null) bits.push('баланс ' + pct(a.dB24) + ' за 24 ч');
+    if (best[3] === 'oip' && a.oi != null && a.mc > 0) bits.push('OI ' + num(100 * a.oi / a.mc, 0) + '% капы');
+    if (a.dP24 != null) bits.push('цена ' + pct(a.dP24));
+    rows.push([best[0], best[0] >= thr ? `${best[1]} <b>${esc(k)}</b> — ${best[2]} ${Math.round(best[0])}${bits.length ? ' · ' + bits.join(' · ') : ''}` : `▫️ <b>${esc(k)}</b> — сигналов нет${bits.length ? ' · ' + bits.join(' · ') : ''}`]);
+  }
+  rows.sort((x, y) => y[0] - x[0]);
+  const day = events.filter(e => e.ts > now - 86400 && (!u.w.length || u.w.includes(e.a)));
+  const sigN = day.filter(e => e.type !== 'large_transfer').length, tr = day.filter(e => e.type === 'large_transfer');
+  const d = new Date(now * 1000), z = n => String(n).padStart(2, '0');
+  const L = [`📊 <b>Сводка Pump Fiction</b> · ${z(d.getUTCDate())}.${z(d.getUTCMonth() + 1)}`, u.w.length ? `Вотчлист: ${esc(u.w.join(', '))}` : 'Все токены', ''];
+  const act = rows.filter(r => r[0] >= thr);
+  if (rows.length) { L.push(act.length ? `<b>Активные сигналы (${act.length})</b>` : '<b>Активных сигналов нет</b>'); L.push(...rows.slice(0, 12).map(r => r[1])); }
+  else L.push('<b>Активных сигналов нет</b> — ни один токен не набрал score ' + thr + '.');
+  L.push('', `За сутки: новых сигналов ${sigN}, крупных переводов ${tr.length}${tr.length ? ' (' + esc([...new Set(tr.map(e => e.a))].slice(0, 6).join(', ')) + ')' : ''}.`);
+  L.push('<a href="https://pumpfiction.cc/signals">Открыть сигналы →</a>');
   return L.join('\n');
 }
