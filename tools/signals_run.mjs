@@ -134,14 +134,15 @@ export async function run(S, { net, mock, log, force }) {
     const rf = (S.runFlows || {})[k] || { in: 0, out: 0 };
     const row = { B, p: m.p ?? null, mc: m.p && Sx ? m.p * Sx : null, S: Sx, oi: m.oi ?? null, F: m.F ?? null, Fi: m.Fi ?? null, R: m.R ?? null, fi: S.runFlows ? rf.in : null, fo: S.runFlows ? rf.out : null };
     const n = Hh.t.length - 1, Tt = Hh.t.slice(0, n);
-    const b24 = at(Tt, a.B, now - cfg.windows.b24_h * H, cfg.windows.tol24_h * H), b7 = at(Tt, a.B, now - cfg.windows.b7d_h * H, cfg.windows.tol7d_h * H), o24 = at(Tt, a.oi, now - 24 * H, cfg.windows.tol24_h * H);
+    const b24 = at(Tt, a.B, now - cfg.windows.b24_h * H, cfg.windows.tol24_h * H), b7 = at(Tt, a.B, now - cfg.windows.b7d_h * H, cfg.windows.tol7d_h * H), o24 = at(Tt, a.oi, now - 24 * H, cfg.windows.tol24_h * H), p24 = at(Tt, a.p, now - 24 * H, cfg.windows.tol24_h * H);
     // external flows over the last 24h, only when run points cover the window
     let fi = 0, fo = 0, first = null;
     for (let i = 0; i < n; i++) if (Tt[i] > now - 24 * H && Hh.src[i] === 'r' && a.fi[i] != null) { fi += a.fi[i]; fo += a.fo[i]; first ??= Tt[i]; }
     const cover = first != null && first <= now - cfg.windows.flow_cover_h * H;
     fi += row.fi || 0; fo += row.fo || 0;
     const mm = { B, S: Sx, dB24: b24 && b24.v > 0 && B != null ? 100 * (B / b24.v - 1) : null, dB7d: b7 && b7.v > 0 && B != null ? 100 * (B / b7.v - 1) : null, newPos: !!(b24 && b24.v === 0 && B > 0),
-      oi: row.oi, mc: row.mc, dOI24: o24 && o24.v > 0 && row.oi != null ? 100 * (row.oi / o24.v - 1) : null, F: row.F, Fint: row.Fi, R: row.R, dP24: m.p24 ?? null, dP7: m.p7 ?? null,
+      oi: row.oi, mc: row.mc, // OI change in tokens (contracts), not dollars: price moves alone do not count as new positions (v1.2)
+      dOI24: o24 && o24.v > 0 && row.oi != null && row.p > 0 && p24 && p24.v > 0 ? 100 * ((row.oi / row.p) / (o24.v / p24.v) - 1) : null, dOI24usd: o24 && o24.v > 0 && row.oi != null ? 100 * (row.oi / o24.v - 1) : null, F: row.F, Fint: row.Fi, R: row.R, dP24: m.p24 ?? null, dP7: m.p7 ?? null,
       extNet24: cover && row.p ? (fi - fo) * row.p : null, extOut24: cover && row.p && fo > 0 ? '$' + Math.round(fo * row.p).toLocaleString('ru-RU') : null };
     const sc = scores(mm, cfg);
     Object.assign(row, { acc: sc.acc, dist: sc.dist, oip: sc.oip, sq: sc.sq });

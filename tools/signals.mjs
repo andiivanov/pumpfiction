@@ -84,7 +84,7 @@ export function detectEvents(asset, sc, m, state, now, c) {
   if (sc.dist != null && crossings(state, k + '|dist', sc.dist, now, c, sc.distGate))
     ev.push({ type: 'distribution_warning', dir: 'short', score: sc.dist, prio: pr(sc.dist), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д` + (m.extOut24 ? `; внешний отток ${m.extOut24}` : '') + '; перевод не доказывает продажу' });
   if (sc.oip != null && crossings(state, k + '|oip', sc.oip, now, c, m.dOI24 != null && m.dOI24 >= c.events.oi_exp_doi))
-    ev.push({ type: 'oi_expansion', dir: 'neutral', score: sc.oip, prio: pr(sc.oip), reason: `OI ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; направление не определено` });
+    ev.push({ type: 'oi_expansion', dir: 'neutral', score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; направление не определено` });
   if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip && sc.sqOk))
     ev.push({ type: 'squeeze_setup', dir: sc.sqDir === 'short' ? 'long' : 'short', side: sc.sqDir, score: sc.sq, prio: pr(sc.sq), reason: `${sc.sqDir === 'short' ? 'шорт' : 'лонг'}-сквиз: OI pressure ${Math.round(sc.oip)}, фандинг ${sc.f.F8}% за 8ч, топ-трейдеры ${sc.f.R}` });
   return ev;

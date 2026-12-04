@@ -120,7 +120,7 @@ export function card(e, m, now) {
   if (m.dB24 != null || m.dB7d != null) rows.push(`Баланс группы: <b>${pct(m.dB24) ?? '—'}</b> за 24 ч${m.dB7d != null ? ' · ' + pct(m.dB7d) + ' за 7 д' : ''}`);
   if (m.C != null) rows.push(`Доля группы: ${num(m.C, m.C < 10 ? 1 : 0)}% токенов в обращении`);
   if (m.p != null) rows.push(`Цена: ${price(m.p)}${m.dP24 != null ? ' · ' + pct(m.dP24) + ' за 24 ч' : ''}`);
-  if (m.oi != null) rows.push(`OI: ${usd(m.oi)}${m.mc > 0 ? ' · ' + num(100 * m.oi / m.mc, 0) + '% капы' : ''}${m.dOI24 != null ? ' · ' + pct(m.dOI24, 0) + ' за 24 ч' : ''}`);
+  if (m.oi != null) rows.push(`OI: ${usd(m.oi)}${m.mc > 0 ? ' · ' + num(100 * m.oi / m.mc, 0) + '% капы' : ''}${m.dOI24 != null ? ' · в токенах ' + pct(m.dOI24, 0) + ' за 24 ч' : ''}`);
   if (m.F != null) rows.push(`Фандинг: ${(m.F > 0 ? '+' : m.F < 0 ? '−' : '') + num(Math.abs(m.F), 4)}%`);
   if (!rows.length && e.reason) rows.push(esc(e.reason));
   if (rows.length) L.push(...rows, '');
