@@ -1,0 +1,20 @@
+name: adhoc
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: 'tools/<name>.mjs', required: true }
+      hours: { description: 'hours', required: false, default: '4' }
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node "tools/${{ inputs.script }}.mjs"
+        env:
+          HOURS: ${{ inputs.hours }}
