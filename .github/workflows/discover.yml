@@ -1,0 +1,19 @@
+name: discover
+on:
+  workflow_dispatch:
+    inputs:
+      days: { description: 'days', required: false, default: '7' }
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/discover.mjs
+        env:
+          SCAN_DAYS: ${{ inputs.days }}
