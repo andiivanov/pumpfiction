@@ -167,7 +167,7 @@ async function update(S) {
     const { k, f, t, v } = x, ts = tsOf(x.bn), tm = fmtTs(ts), day = Math.floor(ts / 86400), tok = T[k];
     // daily group flows (core addresses only)
     const cf = !!GN[f], ct = !!GN[t];
-    if (cf !== ct) { const rf = (S.runFlows[k] ??= { in: 0, out: 0 }); if (ct) rf.in += v; else rf.out += v; S.runXfers.push({ k, ts, bn: x.bn, tx: x.tx, li: x.li, dir: ct ? 'in' : 'out', cp: ct ? f : t, ca: ct ? t : f, v }); }
+    if (cf !== ct) { const rf = (S.runFlows[k] ??= { in: 0, out: 0, rin: 0, rout: 0 }); const rt = S.ROUTE && S.ROUTE[ct ? f : t]; if (rt) { if (ct) rf.rin += v; else rf.rout += v; } else if (ct) rf.in += v; else rf.out += v; S.runXfers.push({ k, ts, bn: x.bn, tx: x.tx, li: x.li, dir: ct ? 'in' : 'out', cp: ct ? f : t, ca: ct ? t : f, v }); }
     if (cf || ct) {
       const F = tok.flow; while (F.d0 + F.r.length <= day) F.r.push(0);
       const i = day - F.d0; if (i >= 0) { if (!F.r[i]) F.r[i] = [0, 0, 0, 0]; const r = F.r[i]; if (cf && ct) r[2] += v; else if (ct) { r[0] += v; if (t === CUST) r[3] += v; } else r[1] += v; }
@@ -399,6 +399,21 @@ async function importExtra(S) {
 }
 
 
+// ---------- cluster additions and route wallets (tools/config.json "cluster_add", "route_wallets") ----------
+// cluster_add: wallets proven to be the group's (round-trip routes), merged into core.extra once.
+// route_wallets: pass-through wallets between exchanges and the group; labelled, kept out of the cluster,
+// and their transfers are kept out of the external flow, so moving inventory is not read as buying or selling.
+async function applyClusterConfig(S) {
+  const cfg = JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8'));
+  const { core, W } = S, added = [];
+  core.extra ??= {};
+  for (const [a0, name] of Object.entries(cfg.cluster_add || {})) { const a = a0.toLowerCase(); if (core.groupAddr[a] || core.extra[a]) continue; core.extra[a] = name; added.push(name); const w = W.wallets[a]; if (w) w.g = name; }
+  S.ROUTE = {};
+  for (const [a0, label] of Object.entries(cfg.route_wallets || {})) { const a = a0.toLowerCase(); S.ROUTE[a] = label; const w = W.wallets[a] ??= { a, l: '', g: '', p: { fund: '', fa: '', first: '', ntx: null, mc: null, isC: false, ca: '' }, toks: {} }; if (!w.l || /^(Вход с биржи|Выход группы)/.test(w.l)) w.l = label; }
+  if (added.length) log('cluster additions:', added.join(', '));
+  return added;
+}
+
 // ---------- removed tokens (tools/config.json "remove_tokens") ----------
 async function removeTokens(S) {
   const cfg = JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8'));
@@ -567,6 +582,7 @@ if (!MOCK) { const bak = JSON.stringify({ core: S.core, sig: S.sig }); try { lit
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det, sig: S.sig, journal: S.journal }); try { await removeTokens(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('REMOVE FAILED:', e.stack || e.message); } }
 let holdInfo = null;
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W, det: S.det }); try { holdInfo = await importHolders(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('HOLDERS IMPORT FAILED:', e.stack || e.message); } }
+if (!MOCK) { try { await applyClusterConfig(S); } catch (e) { log('CLUSTER CONFIG FAILED:', e.message); } }
 if (!MOCK) { const bak = JSON.stringify({ core: S.core, W: S.W }); try { await importExtra(S); } catch (e) { Object.assign(S, JSON.parse(bak)); log('EXTRA HOLDERS FAILED:', e.stack || e.message); } }
 if (!MOCK) { try { await labelContracts(S); } catch (e) { log('CONTRACT LABELS FAILED:', e.message); } }
 const n0 = { nW: Object.keys(S.W.wallets).length, nT: Object.keys(S.core.tokens).length };

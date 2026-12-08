@@ -143,7 +143,8 @@ export async function run(S, { net, mock, log, force }) {
     const mm = { B, S: Sx, dB24: b24 && b24.v > 0 && B != null ? 100 * (B / b24.v - 1) : null, dB7d: b7 && b7.v > 0 && B != null ? 100 * (B / b7.v - 1) : null, newPos: !!(b24 && b24.v === 0 && B > 0),
       oi: row.oi, mc: row.mc, // OI change in tokens (contracts), not dollars: price moves alone do not count as new positions (v1.2)
       dOI24: o24 && o24.v > 0 && row.oi != null && row.p > 0 && p24 && p24.v > 0 ? 100 * ((row.oi / row.p) / (o24.v / p24.v) - 1) : null, dOI24usd: o24 && o24.v > 0 && row.oi != null ? 100 * (row.oi / o24.v - 1) : null, F: row.F, Fint: row.Fi, R: row.R, dP24: m.p24 ?? null, dP7: m.p7 ?? null,
-      extNet24: cover && row.p ? (fi - fo) * row.p : null, extOut24: cover && row.p && fo > 0 ? '$' + Math.round(fo * row.p).toLocaleString('ru-RU') : null };
+      extNet24: cover && row.p ? (fi - fo) * row.p : null, extOut24: cover && row.p && fo > 0 ? '$' + Math.round(fo * row.p).toLocaleString('ru-RU') : null,
+      routeIn: row.p && rf.rin > 0 ? '$' + Math.round(rf.rin * row.p).toLocaleString('ru-RU') : null, routeOut: row.p && rf.rout > 0 ? '$' + Math.round(rf.rout * row.p).toLocaleString('ru-RU') : null };
     const sc = scores(mm, cfg);
     Object.assign(row, { acc: sc.acc, dist: sc.dist, oip: sc.oip, sq: sc.sq });
     for (const f of FIELDS) a[f].push(row[f] ?? null);

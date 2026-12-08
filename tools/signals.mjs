@@ -77,12 +77,12 @@ export function detectEvents(asset, sc, m, state, now, c) {
     const quiet = m.dP24 != null && Math.abs(m.dP24) <= c.events.silent_dp24;
     if (crossings(state, k + '|acc', sc.acc, now, c, sc.accGate && quiet)) {
       const silent = m.extNet24 != null ? m.extNet24 > 0 : null;
-      ev.push(silent === true ? { type: 'silent_accumulation', dir: 'long', score: sc.acc, prio: pr(sc.acc), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д при цене ${fmtP(m.dP24)}; внешний приток подтверждает` }
-        : { type: 'balance_growth', dir: 'long', score: sc.acc, prio: pr(sc.acc), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д при цене ${fmtP(m.dP24)}` + (silent === false ? '; внешнего притока нет' : '; внешний приток не измерен') });
+      ev.push(silent === true ? { type: 'silent_accumulation', dir: 'long', score: sc.acc, prio: pr(sc.acc), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д при цене ${fmtP(m.dP24)}; внешний приток подтверждает` + (m.routeIn ? `; еще ${m.routeIn} пришло с бирж через входные кошельки` : '') }
+        : { type: 'balance_growth', dir: 'long', score: sc.acc, prio: pr(sc.acc), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д при цене ${fmtP(m.dP24)}` + (silent === false ? '; внешнего притока нет' : '; внешний приток не измерен') + (m.routeIn ? `; с бирж через входные кошельки пришло ${m.routeIn} — это перекладка, а не покупка в рынке` : '') });
     }
   }
   if (sc.dist != null && crossings(state, k + '|dist', sc.dist, now, c, sc.distGate))
-    ev.push({ type: 'distribution_warning', dir: 'short', score: sc.dist, prio: pr(sc.dist), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д` + (m.extOut24 ? `; внешний отток ${m.extOut24}` : '') + '; перевод не доказывает продажу' });
+    ev.push({ type: 'distribution_warning', dir: 'short', score: sc.dist, prio: pr(sc.dist), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д` + (m.extOut24 ? `; внешний отток ${m.extOut24}` : '') + (m.routeOut ? `; через выходные кошельки на биржи ушло ${m.routeOut}` : '') + '; перевод не доказывает продажу' });
   if (sc.oip != null && crossings(state, k + '|oip', sc.oip, now, c, m.dOI24 != null && m.dOI24 >= c.events.oi_exp_doi))
     ev.push({ type: 'oi_expansion', dir: 'neutral', score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; направление не определено` });
   if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip && sc.sqOk))
