@@ -1,3 +1,2 @@
-const c = await (await fetch('https://pumpfiction.cc/core.json?' + Date.now())).json(); const today = Math.floor(Date.now() / 864e5), out = {};
-for (const [k, t] of Object.entries(c.tokens)) { const S = t.series; out[k] = !S || !S.px ? 'none' : (Math.round(Date.parse(S.d0 + 'T00:00:00Z') / 864e5) + S.px.length - 1 - today); }
-console.log('RESULT ' + JSON.stringify(out));
+const q = '?' + Date.now(), c = await (await fetch('https://pumpfiction.cc/core.json' + q)).json(), s = await (await fetch('https://pumpfiction.cc/sig/scores.json' + q)).json();
+const t = c.tokens.STRN; console.log('RESULT ' + JSON.stringify({ n: Object.keys(c.tokens).length, strn: t && { price: t.price, mcap: t.mcap, circ: t.circ, bsc: t.bsc, group: t.supply, eth: t.eth, oi: t.oi, lite: t.lite, series: t.series && t.series.px.length, added: t.added }, sc: s.assets.STRN || null }));
