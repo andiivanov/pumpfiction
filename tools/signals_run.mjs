@@ -251,6 +251,7 @@ export async function run(S, { net, mock, log, force }) {
     const S = t.series; if (!S.d0) continue;
     const d0 = Math.round(Date.parse(S.d0 + 'T00:00:00Z') / 86400e3), today = Math.floor(now / 86400), hp = (Hh.k[k] || {}).p || [];
     if (today - d0 > 400) continue;
+    if (S.px.length > today - d0 + 1) S.px = S.px.slice(-(today - d0 + 1)); // intraday points of a just-listed token collapse to days
     for (let d = d0 + S.px.length; d <= today; d++) { const x = at(Hh.t, hp, (d + 1) * 86400, 12 * H); S.px.push(+(x ? x.v : r.p).toPrecision(6)); }
     S.px[today - d0] = +r.p.toPrecision(6);
     if (S.ev) S.ev = S.ev.filter(e => e[0] < S.px.length);
