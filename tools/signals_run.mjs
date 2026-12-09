@@ -197,7 +197,7 @@ export async function run(S, { net, mock, log, force }) {
 
   // ---- forward test: entry = first quote after publication, exit = first quote after horizon, both within tolerance ----
   const tol = cfg.fwd.tol_min * 60, cache = new Map(); let calls = 0;
-  const chart = async (id, days) => { const key = id + '|' + days; if (cache.has(key)) return cache.get(key); if (calls >= 24) return null; calls++; let r = null; try { const j = await cg(`/coins/${id}/market_chart?vs_currency=usd&days=${days}`); r = j.prices.map(([t, p]) => [Math.floor(t / 1000), p]); } catch (e) { } cache.set(key, r); if (!mock) await sleep(2500); return r; };
+  const chart = async (id, days) => { const key = id + '|' + days; if (cache.has(key)) return cache.get(key); if (calls >= 60) return null; calls++; let r = null; try { const j = await cg(`/coins/${id}/market_chart?vs_currency=usd&days=${days}`); r = j.prices.map(([t, p]) => [Math.floor(t / 1000), p]); } catch (e) { } cache.set(key, r); if (!mock) await sleep(2500); return r; };
   const peerMove = (peers, t0, t1) => { const v = []; for (const k of peers) { const a = Hh.k[k]; if (!a) continue; const x0 = at(Hh.t, a.p, t0, H), x1 = at(Hh.t, a.p, t1, H); if (x0 && x1 && x0.v > 0) v.push(100 * (x1.v / x0.v - 1)); } v.sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
   for (const e of E.list) {
     if (e.type === 'large_transfer') continue;   // informational, not a trade signal
@@ -208,8 +208,17 @@ export async function run(S, { net, mock, log, force }) {
     }
     if (!e.entry || e.entry.na) continue;
     for (const h of cfg.fwd.h) {
+      if (e.out[h] && e.out[h].na === 'горизонт пропущен' && !e.out[h].retried) delete e.out[h]; // one retry with hourly quotes
       if (e.out[h]) continue; const due = e.ts + h * H; if (now < due) continue;
-      if (now - due > 20 * H) { e.out[h] = { na: 'горизонт пропущен' }; continue; }
+      if (now - due > 20 * H) {
+        // horizon passed while 5-minute quotes are gone (e.g. a horizon added later): use hourly quotes, 1h tolerance
+        const hp = await chart(id, 30); const xh = hp && firstAfter(hp, due, H);
+        if (!hp) continue; if (!xh) { e.out[h] = { na: 'горизонт пропущен', retried: 1 }; continue; }
+        const pp = hp.filter(([t]) => t >= e.entry.ts && t <= xh.ts).map(([, p]) => p).concat([xh.p]); const ex = excursions(e.dir, e.entry.p, pp);
+        const bA = await chart('bitcoin', 30), bs = bA && at(bA.map(z => z[0]), bA.map(z => z[1]), e.entry.ts, H), be = bA && firstAfter(bA, due, H);
+        e.out[h] = { ts: xh.ts, p: xh.p, r: e.dir === 'neutral' ? 100 * (xh.p / e.entry.p - 1) : ret(e.dir, e.entry.p, xh.p), mfe: ex.mfe, mae: ex.mae, res: '1h', btc: bs && be ? 100 * (be.p / bs.v - 1) : null, grp: peerMove(e.peers || [], e.entry.ts, xh.ts) };
+        continue;
+      }
       const c5 = await chart(id, 1); if (!c5) continue;
       const x = firstAfter(c5, due, tol);
       if (!x) { if (c5.length && c5[c5.length - 1][0] > due + tol) e.out[h] = { na: 'нет котировки в пределах ' + cfg.fwd.tol_min + ' мин' }; continue; }
