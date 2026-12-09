@@ -12,15 +12,19 @@ const call = async (data, to = CA) => rpc('eth_call', [{ to, data }, 'latest']);
 const dec = parseInt(await call('0x313ce567'), 16), supply = Number(BigInt(await call('0x18160ddd'))) / 10 ** dec;
 const head = parseInt(await rpc('eth_blockNumber', []), 16), from0 = head - Math.ceil(DAYS * 86400 / 12);
 async function logs(a, b, d = 0) { try { return await rpc('eth_getLogs', [{ fromBlock: hex(a), toBlock: hex(b), address: CA, topics: [TOPIC] }], 2); } catch (e) { if (b > a && d < 14) { const m = (a + b) >> 1; return (await logs(a, m, d + 1)).concat(await logs(m + 1, b, d + 1)); } throw e; } }
-let L = []; for (let a = from0; a <= head; a += 20000) L.push(...await logs(a, Math.min(head, a + 19999)));
+console.log('start', dec, supply, head, from0);
+const R = []; for (let a = from0; a <= head; a += 5000) R.push([a, Math.min(head, a + 4999)]);
+let L = [], qi = 0; const parts = new Array(R.length);
+await Promise.all([...Array(5)].map(async () => { while (qi < R.length) { const i = qi++; parts[i] = await logs(R[i][0], R[i][1]); if (i % 10 === 0) console.log('chunk', i, R.length, parts[i].length); } }));
+L = parts.flat(); console.log('logs', L.length);
 const bal = {}, X = [];
 for (const l of L) { const f = '0x' + l.topics[1].slice(26), t = '0x' + l.topics[2].slice(26), v = Number(BigInt(l.data === '0x' ? 0 : l.data)) / 10 ** dec, b = parseInt(l.blockNumber, 16); bal[f] = (bal[f] || 0) - v; bal[t] = (bal[t] || 0) + v; X.push({ f, t, v, b }); }
 const ZERO = '0x' + '0'.repeat(40), minted = -(bal[ZERO] || 0); delete bal[ZERO];
 const hold = Object.entries(bal).filter(([, v]) => v > 1e-6).sort((a, b) => b[1] - a[1]);
-const top = hold.slice(0, 40); const codes = {}; for (const [a] of top) { try { codes[a] = (await rpc('eth_getCode', [a, 'latest'])).length > 2; } catch (e) { codes[a] = null; } }
+const top = hold.slice(0, 40); const codes = {}; console.log('holders', hold.length); for (const [a] of top) { try { codes[a] = (await rpc('eth_getCode', [a, 'latest'])).length > 2; } catch (e) { codes[a] = null; } }
 // verify top balances on-chain
 const real = {}; for (const [a] of top.slice(0, 40)) { try { real[a] = Number(BigInt(await call('0x70a08231' + a.slice(2).padStart(64, '0')))) / 10 ** dec; } catch (e) { } }
-const gb = {}; for (const a of Object.keys(GL)) { try { const v = Number(BigInt(await call('0x70a08231' + a.slice(2).padStart(64, '0')))) / 10 ** dec; if (v > 0) gb[GL[a]] = v; } catch (e) { } }
+const gb = {}; await Promise.all(Object.keys(GL).map(async a => { try { const v = Number(BigInt(await call('0x70a08231' + a.slice(2).padStart(64, '0')))) / 10 ** dec; if (v > 0) gb[GL[a]] = v; } catch (e) { } }));
 const gx = X.filter(x => GL[x.f] || GL[x.t]).map(x => ({ ...x, fl: lab(x.f), tl: lab(x.t) }));
 const big = X.slice().sort((a, b) => b.v - a.v).slice(0, 40).map(x => ({ f: x.f, fl: lab(x.f), t: x.t, tl: lab(x.t), v: Math.round(x.v), b: x.b }));
 const exIn = {}, exOut = {}; for (const x of X) { const tl = lab(x.t), fl = lab(x.f); if (/Binance|Gate|KuCoin|OKX|Bybit|MEXC|Bitget|HTX|Bithumb|Upbit|Coinbase/i.test(tl)) exIn[tl.slice(0, 28)] = (exIn[tl.slice(0, 28)] || 0) + x.v; if (/Binance|Gate|KuCoin|OKX|Bybit|MEXC|Bitget|HTX|Bithumb|Upbit|Coinbase/i.test(fl)) exOut[fl.slice(0, 28)] = (exOut[fl.slice(0, 28)] || 0) + x.v; }
