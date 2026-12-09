@@ -1,3 +1,4 @@
+import { callLevels, callOutcome } from './signals.mjs';
 import { sync as tgSync, wants as tgWants, card as tgCard, digest as tgDigest } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
@@ -84,7 +85,7 @@ export async function run(S, { net, mock, log, force }) {
     for (const k of TK) { const x = byId.get(sig.meta.ids[k]); if (x && x.current_price > 0) mk[k] = { p: x.current_price, p24: x.price_change_percentage_24h_in_currency ?? x.price_change_percentage_24h, p7: x.price_change_percentage_7d_in_currency, S: x.circulating_supply > 0 ? x.circulating_supply : null, pt: Math.floor(Date.parse(x.last_updated) / 1000) || null }; }
     src('coingecko_markets', true);
   } catch (e) { src('coingecko_markets', false, e.message); }
-  for (const k of TK) { const x = bySym.get(k + 'USDT'); const m = mk[k] ??= {}; if (x) { m.oi = +x.open_interest_usd || null; m.ot = +x.last_traded || null; } }
+  for (const k of TK) { const x = bySym.get(k + 'USDT'); const m = mk[k] ??= {}; if (x) { m.oi = +x.open_interest_usd || null; m.ot = +x.last_traded || null; if (x.funding_rate != null && isFinite(+x.funding_rate)) m.Fcg = +x.funding_rate; } }
   // OKX positioning: funding with its interval and top-trader long/short ratio (Binance futures is closed for US runners)
   let okxOk = 0;
   try {
@@ -103,6 +104,9 @@ export async function run(S, { net, mock, log, force }) {
     }
     src('okx', okxOk > 0, 'нет инструментов');
   } catch (e) { src('okx', false, e.message); }
+  // tokens without OKX: Binance funding as CoinGecko reports it; the interval is not published there, 8h is assumed
+  try { for (const k of TK) { const m = mk[k]; if (m && m.F == null && m.Fcg != null) { m.F = m.Fcg; m.Fi = 8; m.Fsrc = 'cg'; } }
+  } catch (e) { }
 
   // ---- history point ----
   const Hh = sig.hist;
@@ -150,7 +154,7 @@ export async function run(S, { net, mock, log, force }) {
     for (const f of FIELDS) a[f].push(row[f] ?? null);
     const mAge = m.pt ? now - m.pt : null;
     M[k] = { mm, sc, row, mAge, stale: onchainStale ? 'ончейн-данные старше двух интервалов сбора' : (mAge == null ? 'нет времени котировки' : mAge > cfg.stale.market_min * 60 ? 'котировка старше ' + cfg.stale.market_min + ' мин' : null) };
-    q.assets[k] = { price: row.p != null ? 'CoinGecko' : 'нет', priceAge: mAge, supply: m.S ? 'CoinGecko' : (t.circ ? 'снимок' : 'нет'), oi: row.oi != null ? 'Binance (CoinGecko)' : 'нет перпа Binance', funding: row.F != null ? (row.Fi ? 'OKX' : 'OKX, нет интервала') : 'нет на OKX', topLS: row.R != null ? 'OKX' : 'нет на OKX', b24: b24 ? 'есть' : 'нет точки', b7d: b7 ? 'есть' : 'нет точки', oi24: o24 ? 'есть' : 'нет точки', flows24: cover ? 'есть' : 'копится' };
+    q.assets[k] = { price: row.p != null ? 'CoinGecko' : 'нет', priceAge: mAge, supply: m.S ? 'CoinGecko' : (t.circ ? 'снимок' : 'нет'), oi: row.oi != null ? 'Binance (CoinGecko)' : 'нет перпа Binance', funding: row.F != null ? (m.Fsrc === 'cg' ? 'Binance (CoinGecko), интервал принят 8ч' : row.Fi ? 'OKX' : 'OKX, нет интервала') : 'нет', topLS: row.R != null ? 'OKX' : 'нет на OKX', b24: b24 ? 'есть' : 'нет точки', b7d: b7 ? 'есть' : 'нет точки', oi24: o24 ? 'есть' : 'нет точки', flows24: cover ? 'есть' : 'копится' };
   }
   // prune
   const cut = now - cfg.keep_days * 86400; let drop = 0; while (drop < Hh.t.length && Hh.t[drop] < cut) drop++;
@@ -172,7 +176,7 @@ export async function run(S, { net, mock, log, force }) {
   const groups = {}; for (const k of TK) { const g = capGroup(M[k].row.mc); if (g) (groups[g] ??= []).push(k); }
   for (const k of TK) {
     const { mm, sc, stale } = M[k]; if (stale) continue;
-    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]) });
+    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]), ...(ev.dir === 'long' || ev.dir === 'short' ? { call: callLevels(ev.dir, row.p, Hh.t, a.p, now) } : {}) });
   }
   // large transfers: one event per token and direction per run (several transfers of one operation are not separate signals)
   const seen = new Set(E.seenTx), agg = new Map();
@@ -227,6 +231,7 @@ export async function run(S, { net, mock, log, force }) {
       const ex = excursions(e.dir, e.entry.p, pp);
       const b5 = await chart('bitcoin', 1); const b0 = b5 && (path ? null : null);
       const bA = await chart('bitcoin', days), bs = bA && at(bA.map(z => z[0]), bA.map(z => z[1]), e.entry.ts, H), be = b5 && firstAfter(b5, due, tol);
+      if (e.call && e.call.sl && !e.call.res) { const hit = callOutcome(e.dir, e.call, pp); if (hit) e.call.res = hit; else if (h === Math.max(...cfg.fwd.h)) e.call.res = 'open'; }
       e.out[h] = { ts: x.ts, p: x.p, r: e.dir === 'neutral' ? 100 * (x.p / e.entry.p - 1) : ret(e.dir, e.entry.p, x.p), mfe: ex.mfe, mae: ex.mae, res: days > 1 ? '5m / путь 1h' : '5m', btc: bs && be ? 100 * (be.p / bs.v - 1) : null, grp: peerMove(e.peers || [], e.entry.ts, x.ts) };
     }
   }

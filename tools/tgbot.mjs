@@ -99,7 +99,7 @@ const TYPES = {
   balance_growth: ['🟢', 'Рост баланса группы', 'Рост баланса не доказывает покупку.'],
   new_position: ['🆕', 'Новая позиция группы', 'Перевод не доказывает покупку.'],
   distribution_warning: ['🔴', 'Возможная разгрузка', 'Перевод не доказывает продажу.'],
-  oi_expansion: ['🟠', 'Рост открытого интереса', 'Рост OI не показывает, в какую сторону открыты позиции.'],
+  oi_expansion: ['🟠', 'Рост открытого интереса', 'Уровни считаются от волатильности токена; это сценарий, а не гарантия.'],
   squeeze_setup: ['⚡', 'Сетап сквиза', 'Это условия для сквиза, а не прогноз.'],
   large_transfer: ['↔️', 'Крупный перевод', 'Перевод не доказывает сделку.'],
 };
@@ -124,6 +124,8 @@ export function card(e, m, now) {
   if (m.F != null) rows.push(`Фандинг: ${(m.F > 0 ? '+' : m.F < 0 ? '−' : '') + num(Math.abs(m.F), 4)}%`);
   if (!rows.length && e.reason) rows.push(esc(e.reason));
   if (rows.length) L.push(...rows, '');
+  if (e.call && e.call.sl) { const c = e.call, dp = v => pct(100 * (v / c.entry - 1));
+    L.push(`<b>${c.side === 'long' ? '📈 Лонг' : '📉 Шорт'}</b> от ${price(c.entry)}`, `Цели: ${price(c.tp1)} (${dp(c.tp1)}) · ${price(c.tp2)} (${dp(c.tp2)})`, `Отмена: ${price(c.sl)} (${dp(c.sl)})`, ''); }
   if (note) L.push(`<i>${note}</i>`);
   L.push(`🕐 ${when(e.ts || now)}`, `<a href="https://pumpfiction.cc/signals/${encodeURIComponent(e.a)}">Открыть на Pump Fiction →</a>`);
   return L.join('\n');

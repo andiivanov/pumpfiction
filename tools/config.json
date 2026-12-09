@@ -1,5 +1,5 @@
 {
-  "score_version": "v1.2",
+  "score_version": "v1.3",
   "run_interval_h": 1,
   "windows": {
     "b24_h": 24,
@@ -45,7 +45,8 @@
   "sq": {
     "w_oip": 0.6,
     "w_f": 40,
-    "t_f": 0.05
+    "t_f": 0.05,
+    "f_min": 0.02
   },
   "thr": {
     "watch": 70,

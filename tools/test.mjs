@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { applyFixes } from './signals_run.mjs';
-import { N, validateConfig, clusterVersion, at, scores, crossings, detectEvents, ret, excursions, firstAfter, stats } from './signals.mjs';
+import { callLevels, callOutcome, N, validateConfig, clusterVersion, at, scores, crossings, detectEvents, ret, excursions, firstAfter, stats } from './signals.mjs';
 const c = validateConfig(JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8')));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const base = { B: 1000, S: 10000, dB24: 0, dB7d: 0, oi: 5e6, mc: 1e7, dOI24: 0, F: null, Fint: null, R: null };
@@ -17,7 +17,7 @@ t('missing previous balance gives N/A', () => { const s = scores({ ...base, dB24
 t('zero market cap gives N/A for OI pressure', () => { const s = scores({ ...base, mc: 0 }, c); assert.equal(s.oip, null); assert.ok(s.na.oip); });
 t('OI pressure without 24h history is N/A, not 0', () => { const s = scores({ ...base, dOI24: null }, c); assert.equal(s.oip, null); });
 t('OI pressure formula', () => { const s = scores({ ...base, oi: 7.5e6, mc: 1e7, dOI24: 30 }, c); assert.equal(s.oip, 100); });
-t('squeeze direction only with funding interval and top-trader ratio', () => { const s = scores({ ...base, oi: 7.5e6, dOI24: 30, F: -0.05, Fint: 8, R: null }, c); assert.equal(s.sq, null); const s2 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: -0.05, Fint: 8, R: 1.5 }, c); assert.equal(s2.sqDir, 'short'); assert.equal(s2.sq, 100); const s3 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: 0.025, Fint: 4, R: 0.8 }, c); assert.equal(s3.sqDir, 'long'); assert.equal(s3.f.F8, 0.05); assert.equal(s2.sqOk, true); assert.equal(s3.sqOk, true); const s4 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: 0.1, Fint: 8, R: 1.36 }, c); assert.equal(s4.sqDir, 'short'); assert.equal(s4.sqOk, false); });
+t('squeeze direction only with funding interval and top-trader ratio', () => { const s = scores({ ...base, oi: 7.5e6, dOI24: 30, F: -0.05, Fint: 8, R: null }, c); assert.equal(s.sqDir, 'short'); assert.equal(s.sqBy, 'funding'); const s0 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: 0.005, Fint: 8, R: null }, c); assert.equal(s0.sq, null); const sn = scores({ ...base, oi: 7.5e6, dOI24: 30, F: null, Fint: 8, R: null }, c); assert.equal(sn.sq, null); const s2 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: -0.05, Fint: 8, R: 1.5 }, c); assert.equal(s2.sqDir, 'short'); assert.equal(s2.sq, 100); const s3 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: 0.025, Fint: 4, R: 0.8 }, c); assert.equal(s3.sqDir, 'long'); assert.equal(s3.f.F8, 0.05); assert.equal(s2.sqOk, true); assert.equal(s3.sqOk, true); const s4 = scores({ ...base, oi: 7.5e6, dOI24: 30, F: 0.1, Fint: 8, R: 1.36 }, c); assert.equal(s4.sqDir, 'short'); assert.equal(s4.sqOk, false); });
 t('internal transfers do not create accumulation: cluster total unchanged', () => { const s = scores({ ...base, dB24: 0, dB7d: 0 }, c); assert.ok(s.acc < c.thr.watch); assert.equal(s.accGate, false); });
 t('new position (previous balance 0) is a separate event, not a score', () => { const s = scores({ ...base, newPos: true }, c); assert.equal(s.acc, null); const st = {}; const ev = detectEvents('X', s, { newPos: true }, st, 1e6, c); assert.equal(ev[0].type, 'new_position'); });
 t('cluster version changes with composition, not with order', () => { const a = clusterVersion(['0xA', '0xb']), b = clusterVersion(['0xB', '0xa']), d = clusterVersion(['0xa', '0xb', '0xc']); assert.equal(a, b); assert.notEqual(a, d); });
@@ -56,4 +56,6 @@ t('data fixes are idempotent and touch only journal-seeded points', () => {
   const f3 = [{ id: 'f3', fields: { p: { t: [200, 300, 999], v: { X: [1.5, 7, 1], Z: [1, 1, 1] } } } }];
   assert.equal(applyFixes(S2, f3), 1); assert.deepEqual(S2.sig.hist.k.X.p, [1, 1.5, 2]); assert.equal(applyFixes(S2, f3), 0);
 });
+t('call levels: long stop below, targets above; outcome follows the path', () => { const T = [], P = []; for (let i = 0; i < 80; i++) { T.push(1e6 + i * 3600); P.push(1 + 0.01 * Math.sin(i)); } const c = callLevels('long', 1, T, P, 1e6 + 80 * 3600); assert.ok(c.sl < 1 && c.tp1 > 1 && c.tp2 > c.tp1); assert.equal(callOutcome('long', c, [1, c.tp1 * 1.001, c.sl * 0.99]), 'tp1'); assert.equal(callOutcome('long', c, [1, c.sl * 0.99]), 'sl'); assert.equal(callOutcome('long', c, [1, 1.001]), null); const sh = callLevels('short', 1, T, P, 1e6 + 80 * 3600); assert.ok(sh.sl > 1 && sh.tp1 < 1); assert.equal(callOutcome('short', sh, [1, sh.tp1 * 0.99, sh.tp2 * 0.99]), 'tp2'); });
 console.log(`\n${n} tests passed`);
+

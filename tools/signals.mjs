@@ -49,7 +49,13 @@ export function scores(m, c) {
   // squeeze direction needs funding with known interval and top-trader ratio
   out.f.F = rnd(m.F); out.f.R = rnd(m.R);
   if (out.oip == null) out.na.sq = out.na.oip;
-  else if (m.F == null || m.R == null || !(m.Fint > 0)) out.na.sq = m.R == null ? 'нет соотношения топ-трейдеров' : 'нет фандинга или его интервала';
+  else if (m.F == null || !(m.Fint > 0)) out.na.sq = 'нет фандинга или его интервала';
+  else if (m.R == null) {
+    // v1.3: no top-trader ratio — the side that pays funding is the crowded one; near-zero funding gives no direction
+    const F8 = m.F * 8 / m.Fint; out.f.F8 = rnd(F8); const thr = c.sq.f_min ?? 0.02;
+    if (Math.abs(F8) < thr) out.na.sq = 'фандинг около нуля, направления нет';
+    else { out.sqDir = F8 < 0 ? 'short' : 'long'; out.sq = rnd(c.sq.w_oip * out.oip + c.sq.w_f * N(Math.abs(F8), c.sq.t_f), 3); out.sqOk = true; out.sqBy = 'funding'; }
+  }
   else {
     const F8 = m.F * 8 / m.Fint; out.f.F8 = rnd(F8);
     if (m.R > 1) { out.sq = rnd(c.sq.w_oip * out.oip + c.sq.w_f * N(-F8, c.sq.t_f), 3); out.sqDir = 'short'; }
@@ -84,9 +90,13 @@ export function detectEvents(asset, sc, m, state, now, c) {
   if (sc.dist != null && crossings(state, k + '|dist', sc.dist, now, c, sc.distGate))
     ev.push({ type: 'distribution_warning', dir: 'short', score: sc.dist, prio: pr(sc.dist), reason: `баланс кластера ${fmtP(m.dB24)} за 24ч и ${fmtP(m.dB7d)} за 7д` + (m.extOut24 ? `; внешний отток ${m.extOut24}` : '') + (m.routeOut ? `; через выходные кошельки на биржи ушло ${m.routeOut}` : '') + '; перевод не доказывает продажу' });
   if (sc.oip != null && crossings(state, k + '|oip', sc.oip, now, c, m.dOI24 != null && m.dOI24 >= c.events.oi_exp_doi))
-    ev.push({ type: 'oi_expansion', dir: 'neutral', score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; направление не определено` });
+  {
+    // v1.3: direction from positioning — crowded shorts (they pay funding) on rising OI is a long call, crowded longs a short call
+    const d = sc.sqDir && sc.sqOk ? (sc.sqDir === 'short' ? 'long' : 'short') : 'neutral';
+    ev.push({ type: 'oi_expansion', dir: d, score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; ` + (d === 'neutral' ? 'направление не определено' : `фандинг ${sc.f.F8}% за 8ч — перегружены ${sc.sqDir === 'short' ? 'шорты' : 'лонги'}`) });
+  }
   if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip && sc.sqOk))
-    ev.push({ type: 'squeeze_setup', dir: sc.sqDir === 'short' ? 'long' : 'short', side: sc.sqDir, score: sc.sq, prio: pr(sc.sq), reason: `${sc.sqDir === 'short' ? 'шорт' : 'лонг'}-сквиз: OI pressure ${Math.round(sc.oip)}, фандинг ${sc.f.F8}% за 8ч, топ-трейдеры ${sc.f.R}` });
+    ev.push({ type: 'squeeze_setup', dir: sc.sqDir === 'short' ? 'long' : 'short', side: sc.sqDir, score: sc.sq, prio: pr(sc.sq), reason: `${sc.sqDir === 'short' ? 'шорт' : 'лонг'}-сквиз: OI pressure ${Math.round(sc.oip)}, фандинг ${sc.f.F8}% за 8ч` + (sc.f.R != null ? `, топ-трейдеры ${sc.f.R}` : ', направление по фандингу') });
   return ev;
 }
 const fmtP = v => v == null ? 'н/д' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
@@ -112,3 +122,21 @@ export function stats(events, c) {
   return Object.values(out).map(s => ({ v: s.v, type: s.type, h: s.h, n: s.n, pending: s.pending, na: s.na, small: s.n < c.fwd.min_n, med: rnd(median(s.r)), pos: s.n ? rnd(100 * s.r.filter(x => x > 0).length / s.n, 3) : null, mfe: rnd(median(s.mfe)), mae: rnd(median(s.mae)), btc: rnd(median(s.btc)), grp: rnd(median(s.grp)) }));
 }
 export const capGroup = mc => !(mc > 0) ? null : mc < 1e7 ? '<$10M' : mc < 3e7 ? '$10–30M' : mc < 1e8 ? '$30–100M' : '>$100M';
+
+// ---- call levels (v1.3): entry at the signal price, stop and targets from the token's own daily volatility ----
+export function callLevels(dir, p, T, P, now) {
+  if (!(p > 0)) return null;
+  const r = []; let prev = null;
+  for (let i = 0; i < T.length; i++) { if (T[i] < now - 72 * 3600 || P[i] == null) continue; if (prev && T[i] - prev[0] <= 2 * 3600 && prev[1] > 0) r.push(Math.abs(Math.log(P[i] / prev[1])) / Math.sqrt((T[i] - prev[0]) / 3600)); prev = [T[i], P[i]]; }
+  r.sort((a, b) => a - b);
+  const med = r.length >= 12 ? r[r.length >> 1] : 0.02;            // median hourly move
+  const d = Math.min(0.25, Math.max(0.06, med * 1.4826 * Math.sqrt(24)));   // daily volatility, 6–25%
+  const s = dir === 'short' ? -1 : 1, sig = v => +v.toPrecision(4);
+  return { side: dir, entry: sig(p), sl: sig(p * (1 - s * d)), tp1: sig(p * (1 + s * 1.5 * d)), tp2: sig(p * (1 + s * 3 * d) > 0 ? p * (1 + s * 3 * d) : p * 0.1), vol: +(100 * d).toFixed(1) };
+}
+// which level the path reached first: 'tp2' needs tp1 first; null while neither stop nor tp1 is touched
+export function callOutcome(dir, c, path) {
+  const s = dir === 'short' ? -1 : 1; let tp1 = false;
+  for (const p of path) { if (s * (p - c.sl) <= 0) return tp1 ? 'tp1' : 'sl'; if (s * (p - c.tp2) >= 0) return 'tp2'; if (s * (p - c.tp1) >= 0) tp1 = true; }
+  return tp1 ? 'tp1' : null;
+}
