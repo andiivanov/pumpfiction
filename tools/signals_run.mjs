@@ -237,6 +237,14 @@ export async function run(S, { net, mock, log, force }) {
   }
   const st = stats(E.list.filter(e => e.type !== 'large_transfer'), cfg);
   // market snapshot back into the token data, so the page starts from the same numbers the scores used
+  // daily price series for the card chart: extend to today from the hourly history, so the page draws it at once
+  for (const k of TK) { const t = core.tokens[k], S = t && t.series, r = M[k].row; if (!S || !S.d0 || !S.px || !S.px.length || !(r.p > 0)) continue;
+    const d0 = Math.round(Date.parse(S.d0 + 'T00:00:00Z') / 86400e3), today = Math.floor(now / 86400), hp = (Hh.k[k] || {}).p || [];
+    if (today - d0 > 400) continue;
+    for (let d = d0 + S.px.length; d <= today; d++) { const x = at(Hh.t, hp, (d + 1) * 86400, 12 * H); S.px.push(+(x ? x.v : r.p).toPrecision(6)); }
+    S.px[today - d0] = +r.p.toPrecision(6);
+    if (S.ev) S.ev = S.ev.filter(e => e[0] < S.px.length);
+  }
   for (const k of TK) { const r = M[k].row, t = core.tokens[k]; if (!t || !(r.p > 0)) continue; t.price = r.p; if (r.mc > 0) t.mcap = r.mc; if (r.oi != null) t.oi = { ...(t.oi || {}), Binance: Math.round(r.oi) }; if (M[k].mm.dP24 != null) t.chg = { ...(t.chg || {}), d1: M[k].mm.dP24, d7: M[k].mm.dP7 ?? (t.chg || {}).d7 }; }
 
   // ---- telegram (off by default; token and chat id only from environment) ----

@@ -808,7 +808,7 @@ if(okM||okC){const d=new Date(),z=n=>String(n).padStart(2,'0');stampSet(okM?z(d.
 
 async function liveDeep(){const T=D.tokens,KEY='pf_mk3';let c=null;try{c=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 const apply=o=>{MK=o.mk;for(const k in o.px){const m=tokOf(k);if(!m)continue;const px=o.px[k].slice();px[px.length-1]=m.price;m.series={d0:o.d0[k],px,ev:evOf(m,px,Math.round(Date.parse(o.d0[k]+'T00:00:00Z')/864e5))}}overview_live()};
-if(c&&Date.now()-c.ts<9e5&&c.snap===(D.snap||{}).block){apply(c);return}
+if(c&&c.px&&Date.now()-c.ts<864e5){try{apply(c)}catch(e){}if(Date.now()-c.ts<36e5)return}
 const J=async u=>{const a=new AbortController(),t=setTimeout(()=>a.abort(),12000);try{const r=await fetch(u,{signal:a.signal});if(!r.ok)return null;return await r.json()}catch(e){return null}finally{clearTimeout(t)}},F='https://fapi.binance.com';
 const o={ts:Date.now(),snap:(D.snap||{}).block,mk:{},px:{},d0:{}};let ok=0,qi=0;
 const QL=TK.concat(NOW.filter(r=>r[6].light&&r[5]!=='none').map(r=>r[0]));const one=async k=>{const m=tokOf(k),s=m.b||k+'USDT',p=m.price;let kl=null,oih=null,ls=null,tp=null;
