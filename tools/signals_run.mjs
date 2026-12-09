@@ -86,6 +86,7 @@ export async function run(S, { net, mock, log, force }) {
   const bySym = new Map(((tick && tick.tickers) || []).filter(x => x.contract_type === 'perpetual').map(x => [x.symbol, x]));
   for (const r of (S.radar && S.radar.rows) || []) if (r.deep && r.id) sig.meta.ids[r.s] ??= r.id;
   for (const k of TK) { const x = bySym.get(k + 'USDT'); if (x && x.coin_id) sig.meta.ids[k] ??= x.coin_id; }
+  for (const k of TK) if (T[k].cgid) sig.meta.ids[k] ??= T[k].cgid; // tokens without a Binance perp keep the id they were added with
   const ids = TK.map(k => sig.meta.ids[k]).filter(Boolean);
   try {
     const rows = await cg('/coins/markets?vs_currency=usd&per_page=250&price_change_percentage=24h,7d&ids=' + encodeURIComponent(ids.join(',')));
