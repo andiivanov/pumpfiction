@@ -504,7 +504,7 @@ const pc=(v,b)=>b?fmt(v/b*100,1).replace('.',',')+'%':'—';
 const oiOf=m=>m.oi&&m.oi.Binance>0?m.oi.Binance:Object.values(m.oi||{}).reduce((a,b)=>a+b,0);const tokOf=k=>D.tokens[k]||LT[k];
 function jnet(k,m){const J=D.journal,e=J&&J.k&&J.k[k];if(!e||!J.t.length)return null;const n=J.t.length,ts=J.t[n-1],at=ts-14*86400;let i0=-1;for(let i=0;i<n;i++)if(J.t[i]>=at&&e.b[i]!=null){i0=i;break}if(i0<0||ts-J.t[i0]<2*86400)return null;return ((m.supply.group||0)-e.b[i0])*m.price}
 function mkLight(){LT={};LK=[];for(const k of Object.keys(D.tokens)){const m=D.tokens[k];if(!m.lite)continue;LT[k]=Object.assign(m,{light:1,id:m.cgid,b:k+'USDT',circ:m.circ||m.bsc||1,max:m.max||m.circ||m.bsc||1});m.mcap=m.mcap||m.price*m.circ;delete D.tokens[k]}LK=Object.keys(LT).sort();TK.splice(0,TK.length,...Object.keys(D.tokens))}
-const gpc=m=>Math.min(100,(m.supply.group||0)/m.circ*100);
+const gpc=m=>Math.min(100,((m.supply.group||0)+((m.eth&&m.eth.group)||0))/m.circ*100);
 const pcs=v=>fmt(v,v<10?1:0).replace('.',',')+'%';
 function overview(){
 const AK=TK.concat(LK);const gUsd=AK.reduce((s,t)=>s+(tokOf(t).supply.group||0)*tokOf(t).price,0);
@@ -554,13 +554,13 @@ document.getElementById('tgc').innerHTML=`<h3 style="font-size:20px">Сигна�
 let HS='ev';const HSL=['ev','fw','pat','pumps','meth','v0'];
 function hsec(h){if(!HSL.includes(h))h='ev';HS=h;if(h==='jr')journalView();if(h==='ev')evView();if(h==='fw')fwView();if(h==='meth')methView();if(h==='v0')journalView();document.querySelectorAll('#hseg button').forEach(b=>b.classList.toggle('on',b.dataset.h===h));document.querySelectorAll('#v-research .hs').forEach(d=>d.hidden=d.dataset.h!==h);if(view==='research')setHash()}
 document.getElementById('hseg').onclick=e=>{const b=e.target.closest('button');if(b)hsec(b.dataset.h)};
-function lightCard(t,scroll){const m=LT[t],oi=oiOf(m),el=document.getElementById('side0'),g=m.supply.group||0;
+function lightCard(t,scroll){const m=LT[t],oi=oiOf(m),el=document.getElementById('side0'),gE=(m.eth&&m.eth.group)||0,g=(m.supply.group||0)+gE;
 el.innerHTML=`<div class="card tc"><h3>${t}</h3><p class="sub">${esc(m.name)} · <a class="addr" href="https://bscscan.com/token/${esc(m.ca)}" target="_blank" rel="noopener">${sh(m.ca)}</a></p>
 <div class="row"><div><b>${price(m.price)}</b><span>цена</span></div><div><b>${usd(m.mcap)}</b><span>капитализация</span></div><div><b>${usd(m.fdv)}</b><span>FDV</span></div><div><b>${usd(m.vol)}</b><span>объем 24 ч</span></div><div><b>${usd(oi)}</b><span>OI Binance, ${pcs(oi/m.mcap*100)} капы</span></div><div><b>${m.fund==null?'—':String(m.fund).replace('.',',')+'%'}</b><span>фандинг</span></div></div>
 ${m.series?spark(t):''}
-${scoreBlock(t)}<h4>Группа</h4>${kv('держит',amt(g)+' '+t+' · '+usd(g*m.price))}${kv('доля оборота',pcs(g/m.circ*100))}${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${m.added?kv('на платформе с',new Date(m.added*1000).toLocaleDateString('ru-RU')):''}
+${scoreBlock(t)}<h4>Группа</h4>${kv('держит',amt(g)+' '+t+' · '+usd(g*m.price))}${m.eth?kv('из них в Ethereum',amt(gE)+' '+t+(m.eth.by&&Object.keys(m.eth.by).length?' · '+esc(Object.entries(m.eth.by).map(([n,v])=>n+' '+amt(v)).join(', ')):'')):''}${kv('доля оборота',pcs(g/m.circ*100))}${kv('в обороте',amt(m.circ)+' из '+amt(m.max))}${m.added?kv('на платформе с',new Date(m.added*1000).toLocaleDateString('ru-RU')):''}
 ${futBlock(t)}${evBlock(t)}
-<p class="note" style="margin:14px 0 0;white-space:normal">Отслеживаются только 16 адресов группы: баланс, переводы и сигналы. Держатели, связи и кошельки по токену не разобраны.</p>
+<p class="note" style="margin:14px 0 0;white-space:normal">Отслеживаются только адреса группы: баланс, переводы и сигналы. Держатели, связи и кошельки по токену не разобраны.${m.eth?` Основной контракт токена — в Ethereum (<a class="addr" href="https://etherscan.io/token/${esc(m.eth.ca)}" target="_blank" rel="noopener">${sh(m.eth.ca)}</a>): баланс группы там проверяется раз в час и входит в общий баланс, переводы в Ethereum не разбираются.`:''}${!oi?' Фьючерса на Binance нет: OI pressure и сквиз не считаются.':''}</p>
 <div class="btns"><a class="btn" href="https://bscscan.com/token/${esc(m.ca)}?a=${esc(Object.keys(D.groupAddr).find(a=>D.groupAddr[a]==='Бот'))}" target="_blank" rel="noopener">переводы бота</a><a class="btn" href="https://www.coingecko.com/en/coins/${esc(m.id)}" target="_blank" rel="noopener">CoinGecko</a><button class="btn fv" data-fv="${t}">${FAV.has(t)?'★ в избранном':'☆ в избранное'}</button></div></div>`;
 el.querySelectorAll('.fv').forEach(x=>x.onclick=()=>togFav(x.dataset.fv));
 setHash();{const k=DK.side0;if(k.open&&k.open!==t)k.open=view==='signals'?t:null;dock('side0',scroll&&MOB());if(scroll&&!MOB()&&innerWidth<900)el.scrollIntoView({behavior:'smooth'})}}

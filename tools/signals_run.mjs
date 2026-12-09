@@ -72,6 +72,14 @@ export async function run(S, { net, mock, log, force }) {
   const J = async (url, tries = 3) => { let e; for (let i = 0; i < tries; i++) { try { const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'pumpfiction-updater' } }); if (r.status === 429) { const ra = +r.headers.get('retry-after') || [10, 30, 90][i]; await sleep(ra * 1000); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (x) { e = x; await sleep([10, 30, 90][i] * 1000 * (mock ? 0 : 1)); } } throw e || new Error('failed'); };
   const cg = mock ? net.cg : (p => J('https://api.coingecko.com/api/v3' + p));
 
+  // ---- group balance on Ethereum for tokens whose main contract lives there (token.eth) ----
+  if (!mock) for (const k of TK) { const t = T[k]; if (!t.eth || !t.eth.ca) continue;
+    try {
+      const GA = { ...core.groupAddr, ...(core.extra || {}) }, by = {}; let sum = 0, ok = 0;
+      const ecall = async data => { for (const u of ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org', 'https://eth.llamarpc.com']) { try { const r = await (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: t.eth.ca, data }, 'latest'] }), signal: AbortSignal.timeout(15000) })).json(); if (r.result && r.result !== '0x') return r.result; } catch (e) { } } return null; };
+      for (const [a, n] of Object.entries(GA)) { const v = await ecall('0x70a08231' + a.slice(2).toLowerCase().padStart(64, '0')); if (v == null) continue; ok++; const x = Number(BigInt(v)) / 1e18; if (x > 0) { by[n] = Math.round(x); sum += x; } await sleep(120); }
+      if (ok === Object.keys(GA).length) { t.eth.group = Math.round(sum); t.eth.by = by; t.eth.ts = now; } else log && log('eth balance', k, 'неполный ответ, оставлено прежнее');
+    } catch (e) { log && log('eth balance', k, e.message); } }
   // ---- market snapshot ----
   const mk = {}; let tick = null;
   try { tick = await cg('/derivatives/exchanges/binance_futures?include_tickers=unexpired'); src('coingecko_binance_futures', true); } catch (e) { src('coingecko_binance_futures', false, e.message); }
@@ -134,7 +142,7 @@ export async function run(S, { net, mock, log, force }) {
   for (const k of TK) {
     const a = Hh.k[k] ??= Object.fromEntries(FIELDS.map(f => [f, Array(Hh.t.length - 1).fill(null)]));
     for (const f of FIELDS) { a[f] ??= Array(Hh.t.length - 1).fill(null); while (a[f].length < Hh.t.length - 1) a[f].push(null); }
-    const m = mk[k] || {}, t = T[k]; const Sx = m.S || t.circ || null; const B = t.supply && t.supply.group != null ? t.supply.group : null;
+    const m = mk[k] || {}, t = T[k]; const Sx = m.S || t.circ || null; const B = t.supply && t.supply.group != null ? t.supply.group + ((t.eth && t.eth.group) || 0) : null;
     const rf = (S.runFlows || {})[k] || { in: 0, out: 0 };
     const row = { B, p: m.p ?? null, mc: m.p && Sx ? m.p * Sx : null, S: Sx, oi: m.oi ?? null, F: m.F ?? null, Fi: m.Fi ?? null, R: m.R ?? null, fi: S.runFlows ? rf.in : null, fo: S.runFlows ? rf.out : null };
     const n = Hh.t.length - 1, Tt = Hh.t.slice(0, n);

@@ -267,6 +267,9 @@ async function addLite(S) {
   const found = [], miss = [];
   for (const s of want) {
     const tk = (ex.tickers || []).filter(t => t.contract_type === 'perpetual' && t.target === 'USDT' && String(t.base).toUpperCase() === s && t.coin_id);
+    // tokens added by hand (config "lite_manual"): no Binance perp required, the main contract may live on Ethereum
+    const man = (cfg.lite_manual || {})[s];
+    if (man && /^0x[0-9a-fA-F]{40}$/.test(man.ca || '')) { found.push({ s, id: man.id, ca: man.ca.toLowerCase(), eth: man.eth ? man.eth.toLowerCase() : null, oi: tk.reduce((a, t) => a + (+t.open_interest_usd || 0), 0) }); continue; }
     const c = tk.length && byId.get(tk[0].coin_id), ca = c && c.platforms && c.platforms['binance-smart-chain'];
     if (!ca || !/^0x[0-9a-fA-F]{40}$/.test(ca)) { miss.push(s); continue; }
     found.push({ s, id: c.id, ca: ca.toLowerCase(), oi: tk.reduce((a, t) => a + (+t.open_interest_usd || 0), 0) });
@@ -289,6 +292,7 @@ async function addLite(S) {
       circ: m.circulating_supply || null, max: m.max_supply || m.total_supply || m.circulating_supply || null, holdersN: null, supply: { group: 0 }, cats: {}, nTx: 0,
       chg: { d1: m.price_change_percentage_24h_in_currency ?? null, d7: m.price_change_percentage_7d_in_currency ?? null, d30: m.price_change_percentage_30d_in_currency ?? null },
       series, flow: { d0, r: Array(today - d0 + 1).fill(0) }, mk: { d7: m.price_change_percentage_7d_in_currency ?? null, d30: m.price_change_percentage_30d_in_currency ?? null }, added: head.ts,
+      ...(f.eth ? { eth: { ca: f.eth, group: null, by: {} } } : {}),
     };
     added.push(f.s);
   }

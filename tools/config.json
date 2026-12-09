@@ -111,7 +111,8 @@
     "SOON",
     "Q",
     "CROSS",
-    "TA"
+    "TA",
+    "STRN"
   ],
   "lite_backfill_days": 9,
   "remove_tokens": [
@@ -149,5 +150,12 @@
     "0x04e47f01d14a756fe89d4223189974f0793515ad": "Выход группы на биржу 04E47F",
     "0xa0b540a12e5d3bc3af9b4780fa0b85d3cc2dc8d4": "Выход группы на биржу A0B540",
     "0x8e101ce0cd87c816dcfd4d02f7e21983901def94": "Выход группы на биржу 8E101C"
+  },
+  "lite_manual": {
+    "STRN": {
+      "id": "saturn",
+      "ca": "0x9b0189b80c7041c98ce354531e039b8f0fa7258d",
+      "eth": "0x72934cd27c70f69c55371ee5c744b27a758882e2"
+    }
   }
 }
