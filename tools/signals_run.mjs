@@ -183,9 +183,24 @@ export async function run(S, { net, mock, log, force }) {
     E.list = keep;
   }
   const groups = {}; for (const k of TK) { const g = capGroup(M[k].row.mc); if (g) (groups[g] ??= []).push(k); }
+  // one-off recovery: 09–11.12 every long/short signal crashed the run after its trigger state was already saved
+  // (ReferenceError in the call-level code), so those signals were never published. Rebuild them from the hourly history.
+  if (!sig.meta.rec13) { sig.meta.rec13 = now; const T0 = 1796792000, KIND = { acc: ['balance_growth', 'long'], dist: ['distribution_warning', 'short'], oip: ['oi_expansion', 'neutral'], sq_long: ['squeeze_setup', 'short'], sq_short: ['squeeze_setup', 'long'] }; const recd = [];
+    for (const [key, st] of Object.entries(E.state)) { const [k, kind] = key.split('|'); const K = KIND[kind]; if (!K || !T[k] || !(st.last >= T0) || st.last >= now) continue;
+      if (E.list.some(e => e.a === k && e.type !== 'large_transfer' && Math.abs(e.ts - st.last) <= 2 * H && (e.type === K[0] || (kind === 'acc' && e.type === 'silent_accumulation')))) continue;
+      const a = Hh.k[k]; if (!a) continue; const x = at(Hh.t, a.p, st.last, 2 * H); if (!x) continue; const i = Hh.t.indexOf(x.t ?? Hh.t.reduce((b, t) => Math.abs(t - st.last) < Math.abs(b - st.last) ? t : b, 0));
+      const f = kind.startsWith('sq') ? 'sq' : kind, score = a[f] && i >= 0 ? a[f][i] : null; let dir = K[1];
+      if (kind === 'oip' && i >= 0 && a.F && a.F[i] != null) { const F8 = a.F[i] * 8 / ((a.Fi && a.Fi[i]) || 8); if (Math.abs(F8) >= (cfg.sq.f_min ?? 0.02)) dir = F8 < 0 ? 'long' : 'short'; }
+      const b0 = at(Hh.t, a.B, st.last - 24 * H, 3 * H), b1 = at(Hh.t, a.B, st.last, 2 * H), dB = b0 && b1 && b0.v > 0 ? 100 * (b1.v / b0.v - 1) : null;
+      const e = { id: `${k}-${K[0]}-${st.last}`, a: k, type: K[0], dir, ...(kind.startsWith('sq') ? { side: kind.slice(3) } : {}), score, prio: score >= cfg.thr.high ? 'high' : 'watch', rec: 1,
+        reason: (dB != null && (kind === 'acc' || kind === 'dist') ? `баланс кластера ${dB >= 0 ? '+' : '−'}${Math.abs(dB).toFixed(1).replace('.', ',')}% за 24ч; ` : '') + 'сигнал восстановлен по истории: 09–11.12 он сработал, но не был опубликован из-за ошибки расчета',
+        sv: cfg.score_version, cv, ts: st.last, grp: capGroup(M[k].row.mc), peers: [], m: { p: x.v }, entry: { ts: st.last, p: x.v, res: '1h' }, out: {} };
+      if (dir === 'long' || dir === 'short') e.call = safeCall(() => callLevels(dir, x.v, Hh.t, a.p || [], st.last));
+      E.list.push(e); recd.push(`${k} ${K[0]} ${dir} ${new Date(st.last * 1000).toISOString().slice(5, 16)} @${x.v}`); }
+    log && log('recovered signals:', recd.length, recd.join('; ')); }
   for (const k of TK) {
     const { mm, sc, stale } = M[k]; if (stale) continue;
-    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]), ...(ev.dir === 'long' || ev.dir === 'short' ? { call: callLevels(ev.dir, row.p, Hh.t, a.p, now) } : {}) });
+    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]), ...(ev.dir === 'long' || ev.dir === 'short' ? { call: safeCall(() => callLevels(ev.dir, M[k].row.p, Hh.t, (Hh.k[k] || {}).p || [], now)) } : {}) });
   }
   // large transfers: one event per token and direction per run (several transfers of one operation are not separate signals)
   const seen = new Set(E.seenTx), agg = new Map();
@@ -278,6 +293,7 @@ export async function run(S, { net, mock, log, force }) {
   sig.quality = { ts: now, sv: cfg.score_version, cv, hist: { points: Hh.t.length, runs: Hh.src.filter(s => s === 'r').length, from: Hh.t[0] || null }, onchainAge, ...q };
   return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
 }
+const safeCall = f => { try { return f(); } catch (e) { return null; } }; // levels are an extra: they must never stop a signal
 const tgSnap = X => { const r = X.row, m = X.mm; return { p: r.p, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
 export const tgText = (e, now) => `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
 export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };
