@@ -113,7 +113,8 @@
     "CROSS",
     "TA",
     "STRN",
-    "BTW"
+    "BTW",
+    "RIVER"
   ],
   "lite_backfill_days": 60,
   "remove_tokens": [
