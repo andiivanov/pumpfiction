@@ -50,6 +50,10 @@ export function applyFixes(S, fixes) {
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
       if (JSON.stringify(F.r[i] || 0) !== JSON.stringify(v || 0)) { F.r[i] = v ? v.slice() : 0; n++; }
     }
+    for (const [k, d] of Object.entries(fx.flowPrepend || {})) {            // days before the platform started tracking the token
+      const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r) || !(F.d0 > d.d0)) continue;
+      F.r = d.r.slice(0, F.d0 - d.d0).concat(F.r); F.d0 = d.d0; n++;
+    }
     for (const [id, c] of Object.entries(fx.events || {})) {
       const e = S.sig && S.sig.events.list.find(x => x.id === id); if (!e || e.fix === fx.id) continue;
       e.was = { score: e.score, prio: e.prio, reason: e.reason }; Object.assign(e, c, { fix: fx.id }); n++;
