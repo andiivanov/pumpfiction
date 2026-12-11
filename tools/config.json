@@ -115,7 +115,7 @@
     "STRN",
     "BTW"
   ],
-  "lite_backfill_days": 9,
+  "lite_backfill_days": 60,
   "remove_tokens": [
     "ASTER",
     "PLAY",

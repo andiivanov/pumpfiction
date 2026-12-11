@@ -317,7 +317,27 @@ async function addLite(S) {
       } catch (e) { log('lite backfill stopped at', new Date(ts * 1000).toISOString(), e.message); break; }
     }
   }
-  log(`lite tokens added: ${added.join(', ')}; history points: ${pts}; not found: ${miss.join(', ') || '—'}`);
+  // daily net flow of the cluster for the chart, for the days before tracking: balances at the end of each day (archive node).
+  // Net change of the whole cluster per day (internal moves cancel out); a rise on the custody wallet counts as a package.
+  let fdays = 0;
+  if (added.length) {
+    try {
+      const cust = GA.findIndex(a => /Кастоди/i.test(S.core.groupAddr[a] || '')), calls = added.flatMap(k => GA.map(a => ({ to: S.core.tokens[k].ca, data: '0x70a08231' + a.slice(2).padStart(64, '0') })));
+      const dS = Math.min(...added.map(k => S.core.tokens[k].series ? Math.round(Date.parse(S.core.tokens[k].series.d0 + 'T00:00:00Z') / 864e5) : today)) - 1;
+      let ref = [head.n, head.ts], prev = null; const rows = [];
+      for (let d = today - 1; d >= dS; d--) {                      // newest first, so a failure leaves the recent days filled
+        const ts = (d + 1) * 86400; let b = ref[0] - Math.round((ref[1] - ts) / 0.45);
+        for (let it = 0; it < 8; it++) { const bt = await chain.blockTs(b); const dd = Math.round((ts - bt) / 0.45); if (Math.abs(dd) < 20) break; b += dd; }
+        ref = [b, ts]; rows.push([d, await archMulti(calls, b)]);
+      }
+      rows.push([today, cur]); rows.sort((x, y) => x[0] - y[0]);
+      added.forEach((k, x) => { const t = S.core.tokens[k], val = (r, j) => { const v = r[x * GA.length + j]; return v == null ? 0 : Number(BigInt(v)) / 10 ** t.dec; }, tot = r => GA.reduce((s, _, j) => s + val(r, j), 0);
+        for (let i = 1; i < rows.length; i++) { const d = rows[i][0], idx = d - t.flow.d0; if (idx < 0 || idx >= t.flow.r.length) continue;
+          const dd = tot(rows[i][1]) - tot(rows[i - 1][1]), dc = cust >= 0 ? val(rows[i][1], cust) - val(rows[i - 1][1], cust) : 0, inn = Math.max(dd, 0), out = Math.max(-dd, 0);
+          if (inn > 0 || out > 0) { t.flow.r[idx] = [+inn.toPrecision(9), +out.toPrecision(9), 0, +Math.max(0, Math.min(dc, inn)).toPrecision(9)]; fdays++; } } });
+    } catch (e) { log('lite flow backfill stopped:', e.message); }
+  }
+  log(`lite tokens added: ${added.join(', ')}; history points: ${pts}; flow days: ${fdays}; not found: ${miss.join(', ') || '—'}`);
   return { added, miss, pts };
 }
 
