@@ -4,6 +4,7 @@ on:
     inputs:
       script: { description: 'tools/<name>.mjs', required: true }
       hours: { description: 'hours', required: false, default: '4' }
+      arg: { description: 'argument', required: false, default: '' }
 permissions:
   contents: read
 jobs:
@@ -18,3 +19,4 @@ jobs:
       - run: node "tools/${{ inputs.script }}.mjs"
         env:
           HOURS: ${{ inputs.hours }}
+          ARG: ${{ inputs.arg }}
