@@ -112,7 +112,8 @@
     "Q",
     "CROSS",
     "TA",
-    "STRN"
+    "STRN",
+    "BTW"
   ],
   "lite_backfill_days": 9,
   "remove_tokens": [
