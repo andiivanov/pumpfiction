@@ -13,13 +13,17 @@ const head = parseInt(await pub('eth_blockNumber', []), 16) - 20, bts = async b 
 const blockAt = async t => { let lo = 60000000, hi = head; while (hi - lo > 40) { const m = (lo + hi) >> 1; if (await bts(m) < t) lo = m; else hi = m; } return hi; };
 const anchors = []; for (let t = T[need[0]]; t < T[iB] + 2 * 86400; t += 2 * 86400) anchors.push([t, await blockAt(t)]); anchors.push([th, head]);
 const blk = t => { let i = 0; while (i < anchors.length - 2 && anchors[i + 1][0] < t) i++; const [t0, b0] = anchors[i], [t1, b1] = anchors[i + 1]; return Math.round(b0 + (b1 - b0) * (t - t0) / (t1 - t0)); };
-const bal = async (w, b) => Number(BigInt(await rpc('eth_call', [{ to: CA, data: '0x70a08231' + w.slice(2).padStart(64, '0') }, hex(b)]))) / 1e18;
-const nowB = {}; for (const w of G) nowB[w] = await bal(w, head); const BIG = G.filter(w => nowB[w] > 1e6), small = G.filter(w => !BIG.includes(w)).reduce((s, w) => s + nowB[w], 0);
-console.log('points', need.length, 'wallets', BIG.length, 'anchors', anchors.length);
+const MULTI = '0xcA11bde05977b3631167028862bE2a173976CA11', pad = n => n.toString(16).padStart(64, '0');
+const dec = parseInt(await rpc('eth_call', [{ to: CA, data: '0x313ce567' }, 'latest']), 16) || 18;
+// one archive multicall per point: balances of ALL group wallets (a missing answer fails the point, it is never counted as zero)
+async function totalAt(block) { const N = G.length; let d = '0x82ad56cb' + pad(32) + pad(N); for (let k = 0; k < N; k++) d += pad(N * 32 + k * 192);
+  for (const w of G) { const cd = '70a08231' + w.slice(2).padStart(64, '0'); d += CA.slice(2).padStart(64, '0') + pad(1) + pad(96) + pad(cd.length / 2) + cd.padEnd(128, '0'); }
+  const x = (await rpc('eth_call', [{ to: MULTI, data: d }, hex(block)])).slice(2), w = k => x.slice(k * 64, k * 64 + 64); let s = 0;
+  for (let k = 0; k < N; k++) { const q = 2 + parseInt(w(2 + k), 16) / 32; if (!(parseInt(w(q), 16) && parseInt(w(q + 2), 16) >= 32)) throw new Error('no answer for a wallet'); s += Number(BigInt('0x' + w(q + 3))) / 10 ** dec; } return s; }
+console.log('points', need.length, 'wallets', G.length, 'anchors', anchors.length);
 const Bv = new Array(need.length).fill(null); let qi = 0;
-await Promise.all([...Array(2)].map(async () => { while (qi < need.length) { const n = qi++, b = blk(T[need[n]]); try { let s = small; for (const w of BIG) s += await bal(w, b); Bv[n] = Math.round(s); } catch (e) { } } }));
-// continuity check at the junction
-let junction = null; try { let s = small; for (const w of BIG) s += await bal(w, blk(T[iB])); junction = [Math.round(s), a.B[iB]]; } catch (e) { }
+await Promise.all([...Array(3)].map(async () => { while (qi < need.length) { const n = qi++; try { Bv[n] = +(await totalAt(blk(T[need[n]]))).toFixed(2); } catch (e) { } } }));
+let junction = null; try { junction = [Math.round(await totalAt(blk(T[iB]))), a.B[iB]]; } catch (e) { }
 const mc = await j(`https://api.coingecko.com/api/v3/coins/${CGI}/market_chart?vs_currency=usd&days=30`), P = (mc && mc.prices) || [];
 const pT = [], pV = []; for (let i = 0; i < T.length; i++) { if (a.p[i] != null) continue; let best = null, bd = 5400; for (const [ms, p] of P) { const d = Math.abs(ms / 1000 - T[i]); if (d < bd) { bd = d; best = p; } } if (best != null) { pT.push(T[i]); pV.push(+best.toPrecision(6)); } }
 let oT = [], oV = [], oiErr = null; try { const r = await fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${K}USDT&period=1h&limit=500`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status); const O = await r.json(); for (let i = 0; i < T.length; i++) { if (a.oi[i] != null) continue; let best = null, bd = 2700; for (const o of O) { const d = Math.abs(o.timestamp / 1000 - T[i]); if (d < bd) { bd = d; best = +o.sumOpenInterestValue; } } if (best != null) { oT.push(T[i]); oV.push(Math.round(best)); } } } catch (e) { oiErr = e.message; }
