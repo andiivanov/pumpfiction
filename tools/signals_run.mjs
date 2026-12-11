@@ -48,7 +48,8 @@ export function applyFixes(S, fixes) {
     });
     for (const [k, days] of Object.entries(fx.flow || {})) for (const [d, v] of Object.entries(days)) {
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
-      if (JSON.stringify(F.r[i] || 0) !== JSON.stringify(v || 0)) { F.r[i] = v ? v.slice() : 0; n++; }
+      const cur = F.r[i] || 0, same = Array.isArray(cur) && Array.isArray(v) ? cur.length === v.length && cur.every((x, q) => Math.abs(x - v[q]) <= Math.max(0.01, 1e-6 * Math.abs(v[q]))) : JSON.stringify(cur) === JSON.stringify(v || 0); // the stored file rounds amounts
+      if (!same) { F.r[i] = v ? v.slice() : 0; n++; }
     }
     for (const [k, d] of Object.entries(fx.flowPrepend || {})) {            // days before the platform started tracking the token
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r) || !(F.d0 > d.d0)) continue;
