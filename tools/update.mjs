@@ -304,7 +304,7 @@ async function addLite(S) {
   if (Hh && Hh.t.length) {
     for (const k of added) Hh.k[k] = Object.fromEntries(FIELDS.map(f => [f, Array(Hh.t.length).fill(null)]));
     const from = head.ts - (cfg.lite_backfill_days || 9) * 86400;
-    let ref = [head.n, head.ts];
+    let ref = [head.n, head.ts], waits = 0;
     for (let i = Hh.t.length - 1; i >= 0; i--) {
       const ts = Hh.t[i]; if (ts < from) break;
       try {
@@ -314,7 +314,7 @@ async function addLite(S) {
         const r = await archMulti(added.flatMap(k => GA.map(a => ({ to: S.core.tokens[k].ca, data: '0x70a08231' + a.slice(2).padStart(64, '0') }))), b);
         added.forEach((k, x) => { let s = 0, ok = true; GA.forEach((a, j) => { const v = r[x * GA.length + j]; if (v == null) ok = false; else s += Number(BigInt(v)) / 10 ** S.core.tokens[k].dec; }); if (ok) Hh.k[k].B[i] = r2(s); });
         pts++;
-      } catch (e) { log('lite backfill stopped at', new Date(ts * 1000).toISOString(), e.message); break; }
+      } catch (e) { if (/429|rate|limit/i.test(e.message) && (waits = (waits || 0) + 1) <= 12) { await sleep(8000); i++; continue; } log('lite backfill stopped at', new Date(ts * 1000).toISOString(), e.message); break; }
     }
   }
   // daily net flow of the cluster for the chart, for the days before tracking: balances at the end of each day (archive node).
