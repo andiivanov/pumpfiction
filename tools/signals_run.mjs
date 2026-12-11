@@ -44,7 +44,7 @@ export function applyFixes(S, fixes) {
     }
     for (const [f, d] of Object.entries(fx.fields || {})) if (Hh) d.t.forEach((ts, j) => {   // fill gaps in other series
       const i = Hh.t.indexOf(ts); if (i < 0) return;
-      for (const [k, vals] of Object.entries(d.v)) { const a = Hh.k[k]; if (a && Array.isArray(a[f]) && a[f][i] == null && vals[j] != null) { a[f][i] = vals[j]; n++; } }
+      for (const [k, vals] of Object.entries(d.v)) { const a = Hh.k[k]; if (a && Array.isArray(a[f]) && vals[j] != null && (a[f][i] == null || (d.force && a[f][i] !== vals[j]))) { a[f][i] = vals[j]; n++; } }
     });
     for (const [k, days] of Object.entries(fx.flow || {})) for (const [d, v] of Object.entries(days)) {
       const F = T[k] && T[k].flow; if (!F || !Array.isArray(F.r)) continue; const i = +d - F.d0; if (i < 0 || i >= F.r.length) continue;
