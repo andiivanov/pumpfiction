@@ -1,5 +1,5 @@
 import { callLevels, callOutcome } from './signals.mjs';
-import { sync as tgSync, wants as tgWants, card as tgCard, digest as tgDigest } from './tgbot.mjs';
+import { sync as tgSync, wants as tgWants, card as tgCard, digest as tgDigest, newToken as tgNew } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
 import { validateConfig, clusterVersion, at, scores, detectEvents, ret, excursions, firstAfter, stats, capGroup } from './signals.mjs';
@@ -68,7 +68,7 @@ export async function writeSig(sig, w) {
   await w('sig/scores.json', sig.scores); await w('sig/quality.json', sig.quality);
 }
 
-export async function run(S, { net, mock, log, force }) {
+export async function run(S, { net, mock, log, force, added }) {
   const cfg = validateConfig(JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8')));
   const sig = S.sig ??= EMPTY(); const { core } = S, T = core.tokens, TK = Object.keys(T);
   const CL = [...Object.keys(core.groupAddr), ...Object.keys(core.extra || {})], cv = clusterVersion(CL);
@@ -281,6 +281,11 @@ export async function run(S, { net, mock, log, force }) {
 
   // ---- telegram (off by default; token and chat id only from environment) ----
   let tg = 'выключен';
+  // a token added to the platform is announced to every subscriber once
+  if (cfg.telegram.enabled && BOT && added && added.length) { sig.meta.announced ??= []; let n = 0;
+    for (const k of added) { if (sig.meta.announced.includes(k) || !M[k]) continue; sig.meta.announced.push(k);
+      const txt = tgNew(k, T[k].name, tgSnap(M[k])); for (const [chat, u] of Object.entries(BOT.st.subs)) if (!u.off) { try { if (await BOT.send(chat, txt)) n++; } catch (e) { } } }
+    BOT.save(); log && log('telegram: новые токены', added.join(', '), 'сообщений', n); }
   const TG = cfg.telegram;
   if (TG.enabled && BOT && made.length) {
     let sent = 0, ev = 0;
@@ -299,6 +304,6 @@ export async function run(S, { net, mock, log, force }) {
   return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
 }
 const safeCall = f => { try { return f(); } catch (e) { return null; } }; // levels are an extra: they must never stop a signal
-const tgSnap = X => { const r = X.row, m = X.mm; return { p: r.p, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
+const tgSnap = X => { const r = X.row, m = X.mm; return { p: r.p, B: r.B, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
 export const tgText = (e, now) => `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
 export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };

@@ -157,3 +157,16 @@ export function digest(u, assets, events, now, thr) {
   L.push('<a href="https://pumpfiction.cc/signals">Открыть сигналы →</a>');
   return L.join('\n');
 }
+
+// ---- announcement of a token added to the platform ----
+export function newToken(k, name, m) {
+  const L = [`🆕 <b>Новый токен на платформе: ${esc(k)}${name ? ' (' + esc(name) + ')' : ''}</b>`, ''];
+  if (m.B != null && m.p != null) L.push(`Группа держит: <b>${usd(m.B * m.p)}</b>${m.C != null ? ' · ' + num(m.C, m.C < 10 ? 1 : 0) + '% токенов в обращении' : ''}`);
+  if (m.dB24 != null || m.dB7d != null) L.push(`Баланс группы: ${pct(m.dB24) ?? '—'} за 24 ч${m.dB7d != null ? ' · ' + pct(m.dB7d) + ' за 7 д' : ''}`);
+  if (m.p != null) L.push(`Цена: ${price(m.p)}${m.dP24 != null ? ' · ' + pct(m.dP24) + ' за 24 ч' : ''}`);
+  if (m.mc != null) L.push(`Капитализация: ${usd(m.mc)}`);
+  if (m.oi != null) L.push(`OI Binance: ${usd(m.oi)}${m.mc > 0 ? ' · ' + num(100 * m.oi / m.mc, 0) + '% капы' : ''}`);
+  if (m.F != null) L.push(`Фандинг: ${(m.F > 0 ? '+' : m.F < 0 ? '−' : '') + num(Math.abs(m.F), 4)}%`);
+  L.push('', '<i>Сигналы по токену начнут приходить, когда наберется история. Это данные, а не рекомендация.</i>', `Добавить в вотчлист: /add ${esc(k)}`, `<a href="https://pumpfiction.cc/signals/${encodeURIComponent(k)}">Открыть на Pump Fiction →</a>`);
+  return L.join('\n');
+}
