@@ -1,4 +1,5 @@
 import { callLevels, callOutcome } from './signals.mjs';
+import { fetchDeriv } from './deriv.mjs';
 import { sync as tgSync, wants as tgWants, card as tgCard, digest as tgDigest, newToken as tgNew } from './tgbot.mjs';
 // Pump Fiction signals runner: market snapshot -> history -> scores -> events -> forward test -> telegram -> files.
 import fs from 'node:fs/promises';
@@ -143,6 +144,9 @@ export async function run(S, { net, mock, log, force, added }) {
   }
   if (now - last < runS * 0.5 && !force) return { skipped: 'точка уже есть ' + Math.round((now - last) / 60) + ' мин назад' };
   Hh.t.push(now); Hh.src.push('r');
+  // ---- derivatives beyond Binance: OI by exchange, Gate hourly stats (OI history, liquidations, long/short, takers) ----
+  let DRV = {};
+  if (!mock) { try { const r = await fetchDeriv(TK.filter(k => mk[k] && mk[k].p > 0).map(k => ({ k, p: mk[k].p })), { cg: net.cg, binance: Object.fromEntries(TK.map(k => [k, mk[k] && mk[k].oi])) }); DRV = r.by; src('derivatives', r.gN > 0, 'нет ответа Gate'); for (const k of TK) if (DRV[k]) T[k].drv = { ...DRV[k], ts: now }; log && log('derivatives:', JSON.stringify(r.ok), 'gate', r.gN); } catch (e) { src('derivatives', false, e.message); } }
   const onchainAge = now - core.snap.ts, onchainStale = onchainAge > cfg.stale.onchain_runs * runS;
   const M = {};
   for (const k of TK) {
@@ -163,11 +167,13 @@ export async function run(S, { net, mock, log, force, added }) {
       dOI24: o24 && o24.v > 0 && row.oi != null && row.p > 0 && p24 && p24.v > 0 ? 100 * ((row.oi / row.p) / (o24.v / p24.v) - 1) : null, dOI24usd: o24 && o24.v > 0 && row.oi != null ? 100 * (row.oi / o24.v - 1) : null, F: row.F, Fint: row.Fi, R: row.R, dP24: m.p24 ?? null, dP7: m.p7 ?? null,
       extNet24: cover && row.p ? (fi - fo) * row.p : null, extOut24: cover && row.p && fo > 0 ? '$' + Math.round(fo * row.p).toLocaleString('ru-RU') : null,
       routeIn: row.p && rf.rin > 0 ? '$' + Math.round(rf.rin * row.p).toLocaleString('ru-RU') : null, routeOut: row.p && rf.rout > 0 ? '$' + Math.round(rf.rout * row.p).toLocaleString('ru-RU') : null };
-    const sc = scores(mm, cfg);
+    // no Binance OI a day ago (token just added): the 24h OI change in contracts on Gate stands in, and is labelled as such
+    const dv = DRV[k]; if (mm.dOI24 == null && row.oi != null && dv && dv.gate && dv.gate.dOI24 != null) { mm.dOI24 = dv.gate.dOI24; mm.dOIsrc = 'Gate'; }
+    const sc = scores(mm, cfg); if (mm.dOIsrc) sc.f.dOIsrc = mm.dOIsrc;
     Object.assign(row, { acc: sc.acc, dist: sc.dist, oip: sc.oip, sq: sc.sq });
     for (const f of FIELDS) a[f].push(row[f] ?? null);
     const mAge = m.pt ? now - m.pt : null;
-    M[k] = { mm, sc, row, mAge, stale: onchainStale ? 'ончейн-данные старше двух интервалов сбора' : (mAge == null ? 'нет времени котировки' : mAge > cfg.stale.market_min * 60 ? 'котировка старше ' + cfg.stale.market_min + ' мин' : null) };
+    M[k] = { drv: dv ? { tot: dv.tot, nx: dv.nx, liqL: dv.gate && dv.gate.liqL, liqS: dv.gate && dv.gate.liqS, topLS: dv.gate && dv.gate.topLS, d4: dv.gate && dv.gate.dOI4 } : null, mm, sc, row, mAge, stale: onchainStale ? 'ончейн-данные старше двух интервалов сбора' : (mAge == null ? 'нет времени котировки' : mAge > cfg.stale.market_min * 60 ? 'котировка старше ' + cfg.stale.market_min + ' мин' : null) };
     q.assets[k] = { price: row.p != null ? 'CoinGecko' : 'нет', priceAge: mAge, supply: m.S ? 'CoinGecko' : (t.circ ? 'снимок' : 'нет'), oi: row.oi != null ? 'Binance (CoinGecko)' : 'нет перпа Binance', funding: row.F != null ? (m.Fsrc === 'cg' ? 'Binance (CoinGecko), интервал принят 8ч' : row.Fi ? 'OKX' : 'OKX, нет интервала') : 'нет', topLS: row.R != null ? 'OKX' : 'нет на OKX', b24: b24 ? 'есть' : 'нет точки', b7d: b7 ? 'есть' : 'нет точки', oi24: o24 ? 'есть' : 'нет точки', flows24: cover ? 'есть' : 'копится' };
   }
   // prune
@@ -304,6 +310,6 @@ export async function run(S, { net, mock, log, force, added }) {
   return { sv: cfg.score_version, events: made.length, total: E.list.length, okx: okxOk, charts: calls, telegram: tg, stale: TK.filter(k => M[k].stale).length };
 }
 const safeCall = f => { try { return f(); } catch (e) { return null; } }; // levels are an extra: they must never stop a signal
-const tgSnap = X => { const r = X.row, m = X.mm; return { p: r.p, B: r.B, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
+const tgSnap = X => { const r = X.row, m = X.mm; return { drv: X.drv || null, p: r.p, B: r.B, mc: r.mc, oi: r.oi, F: r.F, C: r.B != null && r.S > 0 ? 100 * r.B / r.S : null, dB24: m.dB24, dB7d: m.dB7d, dP24: m.dP24, dOI24: m.dOI24 }; };
 export const tgText = (e, now) => `<b>${e.a}</b> · ${NAMES[e.type] || e.type}${e.prio === 'high' ? ' · высокий приоритет' : ''}\n${e.reason}\n${e.score != null ? 'score ' + Math.round(e.score) + ' · ' : ''}${new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC\nhttps://pumpfiction.cc/signals/${e.a}`;
 export const NAMES = { silent_accumulation: 'тихое накопление', balance_growth: 'рост баланса', distribution_warning: 'возможная разгрузка', oi_expansion: 'рост OI', squeeze_setup: 'сетап сквиза', large_transfer: 'крупный перевод', new_position: 'новая позиция' };

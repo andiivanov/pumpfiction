@@ -121,6 +121,8 @@ export function card(e, m, now) {
   if (m.C != null) rows.push(`Доля группы: ${num(m.C, m.C < 10 ? 1 : 0)}% токенов в обращении`);
   if (m.p != null) rows.push(`Цена: ${price(m.p)}${m.dP24 != null ? ' · ' + pct(m.dP24) + ' за 24 ч' : ''}`);
   if (m.oi != null) rows.push(`OI: ${usd(m.oi)}${m.mc > 0 ? ' · ' + num(100 * m.oi / m.mc, 0) + '% капы' : ''}${m.dOI24 != null ? ' · в токенах ' + pct(m.dOI24, 0) + ' за 24 ч' : ''}`);
+  if (m.drv && m.drv.tot && m.drv.nx > 1) rows.push(`OI всех бирж: ${usd(m.drv.tot)} · ${m.drv.nx} ${m.drv.nx < 5 ? 'биржи' : 'бирж'}${m.drv.d4 != null ? ' · ' + pct(m.drv.d4, 0) + ' за 4 ч (Gate)' : ''}`);
+  if (m.drv && (m.drv.liqL > 0 || m.drv.liqS > 0)) rows.push(`Ликвидации 24 ч (Gate): лонги ${usd(m.drv.liqL || 0)} · шорты ${usd(m.drv.liqS || 0)}`);
   if (m.F != null) rows.push(`Фандинг: ${(m.F > 0 ? '+' : m.F < 0 ? '−' : '') + num(Math.abs(m.F), 4)}%`);
   if (!rows.length && e.reason) rows.push(esc(e.reason));
   if (rows.length) L.push(...rows, '');
