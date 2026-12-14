@@ -1,0 +1,3 @@
+const out = {}; for (const f of ['', 'core.json', 'wallets.json', 'd/0.json', 'd/f.json', 'radar.json', 'journal.json', 'sig/scores.json', 'sig/events.json', 'sig/hist.json', 'sig/meta.json', 'sig/quality.json', 'CNAME']) { try { const r = await fetch('https://pumpfiction.cc/' + f + '?nc=' + Date.now(), { signal: AbortSignal.timeout(30000) }); const t = await r.text(); out[f || '/'] = [r.status, t.length, r.headers.get('last-modified'), t.slice(0, 60).replace(/\s+/g, ' ')]; } catch (e) { out[f || '/'] = e.message; } }
+try { const r = await fetch('https://andiivanov.github.io/pumpfiction/core.json', { redirect: 'manual' }); out.ghio = [r.status, r.headers.get('location')]; } catch (e) { out.ghio = e.message; }
+console.log('RESULT ' + JSON.stringify(out));
