@@ -1,0 +1,4 @@
+// After a deploy: every state file must be served. A missing one means the deployment is incomplete.
+const F = ['core.json', 'wallets.json', 'd/0.json', 'd/f.json', 'radar.json', 'journal.json', 'sig/scores.json', 'sig/events.json', 'sig/hist.json', 'sig/meta.json'], bad = [];
+for (let round = 0; round < 3; round++) { bad.length = 0; for (const f of F) { try { const r = await fetch('https://pumpfiction.cc/' + f + '?nc=' + Date.now(), { signal: AbortSignal.timeout(60000) }); const n = (await r.arrayBuffer()).byteLength; if (!r.ok || n < 50) bad.push(`${f}: ${r.status}, ${n} B`); } catch (e) { bad.push(`${f}: ${e.message}`); } } if (!bad.length) break; await new Promise(r => setTimeout(r, 30000)); }
+if (bad.length) { console.log('INCOMPLETE DEPLOY: ' + bad.join('; ')); process.exit(1); } console.log('deploy verified:', F.length, 'files');

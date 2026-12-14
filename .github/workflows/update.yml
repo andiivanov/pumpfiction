@@ -42,6 +42,13 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Alert the owner
+        if: ${{ failure() || cancelled() }}
+        run: |
+          node tools/alert.mjs "Часовое обновление не прошло (${{ job.status }}). Данные на сайте не обновлены. Запуск ${{ github.run_id }}."
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
   deploy:
     needs: build
@@ -53,6 +60,28 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # A deployment can be served incompletely (14.12: half of the files returned 404 for 19 hours). Check, redeploy once, alert.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the deployed site
+        id: verify
+        continue-on-error: true
+        run: sleep 20 && node tools/verify.mjs
+      - name: Redeploy once
+        if: ${{ steps.verify.outcome == 'failure' }}
+        uses: actions/deploy-pages@v4
+      - name: Verify again
+        if: ${{ steps.verify.outcome == 'failure' }}
+        run: sleep 30 && node tools/verify.mjs
+      - name: Alert the owner
+        if: ${{ failure() }}
+        run: |
+          node tools/alert.mjs "Сайт выкачен не полностью: часть файлов не отдается. Повторная выкладка не помогла. Запуск ${{ github.run_id }}."
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
   # Keeps the hourly chain alive: if no tick is waiting (cancelled, failed or never started), start one.
   watchdog:

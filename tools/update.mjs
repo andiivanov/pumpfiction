@@ -98,10 +98,17 @@ async function loadState() {
   const repo = await readRepo();
   if (MOCK) return repo;
   let S = repo;
-  try {
-    const head = await jfetch(SITE + 'core.json?nc=' + Date.now());
-    if (head.snap && head.seed === repo.core.seed && head.snap.block > repo.core.snap.block) { S = await readSite(); log('state: live site, block', S.core.snap.block); }
-  } catch (e) { log('site state unavailable:', e.message); }
+  // The live site is the state. If it cannot be read (a file missing after a broken deploy, network), stop: starting over
+  // from the old state in the repo means re-scanning weeks of blocks, which never fits into one run (outage of 14.12).
+  let err = null;
+  for (let i = 0; i < 4 && S === repo; i++) {
+    try {
+      const head = await jfetch(SITE + 'core.json?nc=' + Date.now());
+      if (head.snap && head.seed === repo.core.seed && head.snap.block > repo.core.snap.block) { S = await readSite(); log('state: live site, block', S.core.snap.block); }
+      err = null; break;
+    } catch (e) { err = e; log('site state unavailable:', e.message, '— retry', i + 1); await sleep(20000); }
+  }
+  if (err && !process.env.ALLOW_REPO_STATE) throw new Error('SITE STATE UNAVAILABLE: ' + err.message + ' — the run is stopped so the old repo state is not used; redeploy the last good build');
   if (S === repo) {
     log('state: repo, block', repo.core.snap.block);
     try { const q = '?nc=' + Date.now(); const live = await loadSig(f => jfetch(SITE + f + q, {}, 60000)); if ((live.hist.t.length || 0) > (S.sig.hist.t.length || 0)) S.sig = live; } catch (e) { log('signal history from site unavailable:', e.message); }
