@@ -23,7 +23,7 @@ export function handle(st, chat, text, tokens, now) {
   const [cmd0, ...rest] = raw.split(/\s+/); const cmd = (cmd0 || '').toLowerCase().replace(/@\w+$/, '');
   const pick = arr => { const ok = [], bad = []; for (const w of arr.join(' ').split(/[\s,;-]+/).filter(Boolean)) { const k = w.toUpperCase().replace(/^\$/, '').replace(/USDT$/, ''); (T.has(k) ? ok : bad).push(k); } return { ok: [...new Set(ok)], bad }; };
   const wlTxt = w => w.length ? w.join(', ') : 'все токены';
-  const HELP = 'Команды:\n/add EVAA JCT — добавить токены в вотчлист\n/del EVAA — убрать\n/now — сводка по активным сигналам сейчас\n/list — мой вотчлист\n/all — получать сигналы по всем токенам\n/tokens — какие токены есть\n/stop — отписаться\n\nМожно просто прислать тикеры через пробел — они добавятся в вотчлист. Бот отвечает при ближайшем обновлении данных, это до часа.';
+  const HELP = 'Команды:\n/add EVAA JCT — добавить токены в вотчлист\n/del EVAA — убрать\n/now — сводка по активным сигналам сейчас\n/list — мой вотчлист\n/all — получать сигналы по всем токенам\n/tokens — какие токены есть\n/stop — отписаться\n\nМожно просто прислать тикеры через пробел — они добавятся в вотчлист. На команды бот отвечает сразу, сигналы приходят после часового обновления данных.';
   if (cmd === '/start') {
     const fresh = !u; u = st.subs[id] = u || { w: [], since: now };
     u.off = false;
