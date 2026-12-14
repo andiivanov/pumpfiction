@@ -23,19 +23,20 @@ const info = {}; const meta = o => { if (o && o.hash) { const h = o.hash.toLower
 // 1. group wallets: every STRN transfer in the window
 const grp = {}, cp = {}, rows = [];
 for (const a of Object.keys(GA)) {
-  let L; try { L = await transfers(a); } catch (e) { grp[GA[a]] = 'err ' + e.message; continue; }
-  if (!L.length) continue; let inn = 0, out = 0;
+  let L; try { L = await transfers(a, 60); } catch (e) { grp[GA[a]] = 'err ' + e.message; continue; }
+  if (!L.length) continue; let inn = 0, out = 0; const day = {};
   for (const it of L) {
     meta(it.from); meta(it.to); const f = it.from.hash.toLowerCase(), to = it.to.hash.toLowerCase(), v = amt(it);
+    const d = it.timestamp.slice(5, 10); day[d] = day[d] || [0, 0]; if (f === a) day[d][1] += v; if (to === a) day[d][0] += v;
     if (f === a) { out += v; if (!GA[to]) { const k = to; cp[k] = cp[k] || { in: 0, out: 0, n: 0, first: it.timestamp, last: it.timestamp }; cp[k].out += v; cp[k].n++; cp[k].first = it.timestamp < cp[k].first ? it.timestamp : cp[k].first; cp[k].last = it.timestamp > cp[k].last ? it.timestamp : cp[k].last; } }
     if (to === a) { inn += v; if (!GA[f]) { cp[f] = cp[f] || { in: 0, out: 0, n: 0, first: it.timestamp, last: it.timestamp }; cp[f].in += v; cp[f].n++; } }
     if (v >= 50000) rows.push([it.timestamp.slice(5, 16), GA[f] ? 'G:' + GA[f] : (info[f].l || f.slice(0, 10)) , GA[to] ? 'G:' + GA[to] : (info[to].l || to.slice(0, 10)), Math.round(v), it.method || '', (it.transaction_hash || it.tx_hash || '').slice(0, 14)]);
   }
-  grp[GA[a]] = { addr: a, in: Math.round(inn), out: Math.round(out), n: L.length };
+  grp[GA[a]] = { addr: a, in: Math.round(inn), out: Math.round(out), n: L.length, oldest: L.length ? L[L.length - 1].timestamp.slice(5, 16) : null, day: Object.fromEntries(Object.entries(day).map(([k, x]) => [k, x.map(Math.round)])) };
   await sleep(200);
 }
 // 2. counterparties: label, contract?, current STRN balance, and where they sent STRN next (one hop)
-const top = Object.entries(cp).sort((x, y) => (y[1].out + y[1].in) - (x[1].out + x[1].in)).slice(0, 12), cps = [];
+const top = Object.entries(cp).sort((x, y) => (y[1].out + y[1].in) - (x[1].out + x[1].in)).slice(0, 24), cps = [];
 for (const [a, v] of top) {
   let bal = null, nxt = {}, src = {}, ad = null;
   try { ad = await J(`${BS}/addresses/${a}`); } catch (e) { }
@@ -45,4 +46,4 @@ for (const [a, v] of top) {
   cps.push({ a, label: (ad && (ad.name || (ad.metadata && ad.metadata.tags && ad.metadata.tags.map(t => t.name).join('/')))) || info[a].l || '', contract: ad ? ad.is_contract : info[a].c, impl: ad && ad.implementations && ad.implementations[0] && ad.implementations[0].name, gotFromG: Math.round(v.out), sentToG: Math.round(v.in), n: v.n, first: v.first.slice(5, 16), last: v.last.slice(5, 16), bal: bal == null ? null : Math.round(bal), next: tidy(nxt), src: tidy(src) });
   await sleep(300);
 }
-console.log('RESULT ' + JSON.stringify({ K, ca: CA, days: DAYS, ethBy: t.eth.by, ethGroup: t.eth.group, grp, cps, big: rows.sort((x, y) => x[0] < y[0] ? -1 : 1).slice(-60) }));
+console.log('RESULT ' + JSON.stringify({ K, ca: CA, days: DAYS, ethBy: t.eth.by, ethGroup: t.eth.group, grp, cps, big: rows.length }));
