@@ -14,7 +14,7 @@ async function transfers(addr, pages = 8) {
   for (let p = 0; p < pages; p++) {
     const u = `${BS}/addresses/${addr}/token-transfers?type=ERC-20&token=${CA}` + (np ? '&' + new URLSearchParams(np) : '');
     const j = await J(u); if (!j || !j.items) break;
-    for (const it of j.items) { const ts = Date.parse(it.timestamp); if (ts < since) return out; out.push(it); }
+    for (const it of j.items) { it.timestamp = it.timestamp || it.block_timestamp || ''; const ts = Date.parse(it.timestamp || it.block_timestamp); if (ts < since) return out; out.push(it); }
     np = j.next_page_params; if (!np) break; await sleep(300);
   }
   return out;
@@ -29,7 +29,7 @@ for (const a of Object.keys(GA)) {
     meta(it.from); meta(it.to); const f = it.from.hash.toLowerCase(), to = it.to.hash.toLowerCase(), v = amt(it);
     if (f === a) { out += v; if (!GA[to]) { const k = to; cp[k] = cp[k] || { in: 0, out: 0, n: 0, first: it.timestamp, last: it.timestamp }; cp[k].out += v; cp[k].n++; cp[k].first = it.timestamp < cp[k].first ? it.timestamp : cp[k].first; cp[k].last = it.timestamp > cp[k].last ? it.timestamp : cp[k].last; } }
     if (to === a) { inn += v; if (!GA[f]) { cp[f] = cp[f] || { in: 0, out: 0, n: 0, first: it.timestamp, last: it.timestamp }; cp[f].in += v; cp[f].n++; } }
-    if (v >= 50000) rows.push([it.timestamp.slice(5, 16), GA[f] ? 'G:' + GA[f] : (info[f].l || f.slice(0, 10)) , GA[to] ? 'G:' + GA[to] : (info[to].l || to.slice(0, 10)), Math.round(v), it.method || '', it.tx_hash.slice(0, 12)]);
+    if (v >= 50000) rows.push([it.timestamp.slice(5, 16), GA[f] ? 'G:' + GA[f] : (info[f].l || f.slice(0, 10)) , GA[to] ? 'G:' + GA[to] : (info[to].l || to.slice(0, 10)), Math.round(v), it.method || '', (it.transaction_hash || it.tx_hash || '').slice(0, 14)]);
   }
   grp[GA[a]] = { addr: a, in: Math.round(inn), out: Math.round(out), n: L.length };
   await sleep(200);
