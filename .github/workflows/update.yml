@@ -82,6 +82,20 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # 15.12: every file was served but no token had an accumulation score, and the page came up empty. Check the data too.
+      - name: Check the published data
+        id: sanity
+        if: ${{ success() }}
+        continue-on-error: true
+        shell: bash
+        run: node tools/sanity.mjs | tee sanity.txt
+      - name: Alert about the data
+        if: ${{ steps.sanity.outcome == 'failure' }}
+        run: |
+          node tools/alert.mjs "Данные на сайте неполные: $(tail -1 sanity.txt). Запуск ${{ github.run_id }}."
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
   # Keeps the hourly chain alive: if no tick is waiting (cancelled, failed or never started), start one.
   watchdog:
