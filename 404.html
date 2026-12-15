@@ -794,14 +794,15 @@ const ev=R.flatMap(r=>r.ev.filter(e=>e.type!=='large_transfer'&&now-e.ts<36*3600
 const card=(lab,r,val,sub)=>r?`<button class="rc" data-t="${r.k}"><span class="rl">${lab}</span><b>${r.k}</b><span class="rv">${val}</span><span class="rs">${sub}</span></button>`:'';
 const a=best('acc'),d=best('dist'),o=best('oip'),q=best('sq',r=>r.sqOk),c=R.filter(r=>r.C!=null).sort((x,y)=>y.C-x.C)[0];
 const f=r=>r.a&&r.a.f||{},pc=v=>v==null?'н/д':(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+'%';
-el.innerHTML=[ev?card('Последнее событие',R.find(r=>r.k===ev.a),EVN[ev.type]||ev.type,ago(ev.ts)+' назад'):'',
-card('Накопление',a,Math.round(a.acc),'баланс '+pc(f(a).dB24)+' за 24ч'),
-card('Разгрузка',d,Math.round(d.dist),'баланс '+pc(f(d).dB24)+' за 24ч'),
-card('OI pressure',o,Math.round(o.oip),'OI '+Math.round(f(o).oiMc||0)+'% капы'),
-q?card(q.sqDir==='short'?'Сквиз шортов':'Сквиз лонгов',q,Math.round(q.sq),'фандинг подтверждает'):'',
-card('Доля группы',c,fmt(c.C,c.C<10?1:0)+'%','токенов в обращении')].join('');
+const cs=fn=>{try{return fn()}catch(e){return ''}};
+el.innerHTML=[cs(()=>ev?card('Последнее событие',R.find(r=>r.k===ev.a),EVN[ev.type]||ev.type,ago(ev.ts)+' назад'):''),
+cs(()=>card('Накопление',a,Math.round(a.acc),'баланс '+pc(f(a).dB24)+' за 24ч')),
+cs(()=>card('Разгрузка',d,Math.round(d.dist),'баланс '+pc(f(d).dB24)+' за 24ч')),
+cs(()=>card('OI pressure',o,Math.round(o.oip),'OI '+Math.round(f(o).oiMc||0)+'% капы'),
+q?card(q.sqDir==='short'?'Сквиз шортов':'Сквиз лонгов',q,Math.round(q.sq),'фандинг подтверждает'):''),
+cs(()=>card('Доля группы',c,fmt(c.C,c.C<10?1:0)+'%','токенов в обращении'))].join('');
 el.onclick=e=>{const b=e.target.closest('.rc');if(!b)return;DK.side0.open=b.dataset.t;tokenCard(b.dataset.t,true)}}
-function nowSig(){if(!D)return;const f=fltGet(),thr=+f['f-thr']||70;let L=sigRows();radarView(L);const ALLN=L.length;
+function nowSig(){if(!D)return;const f=fltGet(),thr=+f['f-thr']||70;let L=sigRows();try{radarView(L)}catch(e){console.error(e)}const ALLN=L.length;
 if(f['f-type']){const g=f['f-type'];L=L.filter(r=>['acc','dist','oip','sq'].includes(g)?(!f['f-hot']||(r[g]!=null&&r[g]>=thr)):r.ev.some(e=>e.type===g))}
 else if(f['f-hot'])L=L.filter(r=>r.mx>=thr);
 if(f['f-mc']){const [lo,hi]=f['f-mc'].split('-').map(Number);L=L.filter(r=>r.mc>=lo&&r.mc<hi)}
