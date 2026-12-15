@@ -156,7 +156,9 @@ export async function run(S, { net, mock, log, force, added }) {
     const rf = (S.runFlows || {})[k] || { in: 0, out: 0 };
     const row = { B, p: m.p ?? null, mc: m.p && Sx ? m.p * Sx : null, S: Sx, oi: m.oi ?? null, F: m.F ?? null, Fi: m.Fi ?? null, R: m.R ?? null, fi: S.runFlows ? rf.in : null, fo: S.runFlows ? rf.out : null };
     const n = Hh.t.length - 1, Tt = Hh.t.slice(0, n);
-    const b24 = at(Tt, a.B, now - cfg.windows.b24_h * H, cfg.windows.tol24_h * H), b7 = at(Tt, a.B, now - cfg.windows.b7d_h * H, cfg.windows.tol7d_h * H), o24 = at(Tt, a.oi, now - 24 * H, cfg.windows.tol24_h * H), p24 = at(Tt, a.p, now - 24 * H, cfg.windows.tol24_h * H);
+    // a gap in hourly history (e.g. an outage) must not wipe every 24h score: fall back to the nearest point within ±6h
+    const at24 = (arr, target) => at(Tt, arr, target, cfg.windows.tol24_h * H) ?? at(Tt, arr, target, 6 * H);
+    const b24 = at24(a.B, now - cfg.windows.b24_h * H), b7 = at(Tt, a.B, now - cfg.windows.b7d_h * H, cfg.windows.tol7d_h * H), o24 = at24(a.oi, now - 24 * H), p24 = at24(a.p, now - 24 * H);
     // external flows over the last 24h, only when run points cover the window
     let fi = 0, fo = 0, first = null;
     for (let i = 0; i < n; i++) if (Tt[i] > now - 24 * H && Hh.src[i] === 'r' && a.fi[i] != null) { fi += a.fi[i]; fo += a.fo[i]; first ??= Tt[i]; }
