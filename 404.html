@@ -358,15 +358,21 @@ footer{color:var(--mute2);font-size:12px}
 :root:not([data-theme=light]){--bg:#000}
 body{background:var(--bg)!important}
 
-/* header v6: tabs centered on the page; compact radar cards in one even row */
+/* header v7: logo top left, main tabs right after it, sub-tabs styled like main tabs */
 @media(min-width:901px){
-.top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important}
+.top{grid-template-columns:auto auto minmax(0,1fr) auto auto!important;column-gap:32px!important}
 .top h1{grid-column:1!important;justify-self:start}
-.top .tabs{grid-column:2!important;justify-self:center}
-.top .meta{grid-column:3!important;justify-self:end;margin-right:72px}
-.lang{grid-column:3!important;justify-self:end;margin-right:36px}
-.theme{grid-column:3!important;justify-self:end}
-.top .kpis{grid-column:1/-1!important;justify-content:center}}
+.top .tabs{grid-column:2!important;justify-self:start}
+.top .meta{grid-column:3!important;justify-self:end;margin-right:0}
+.lang{grid-column:4!important;justify-self:end;margin:0 -24px 0 0}
+.theme{grid-column:5!important;justify-self:end}
+.top .kpis{grid-column:1/-1!important;justify-content:flex-start}}
+.top h1{font-size:20px!important;line-height:1;display:flex;align-items:center}
+.top h1 a{display:inline-flex;align-items:center}
+.seg,.seg.wseg,#hseg{background:none!important;box-shadow:none!important;padding:0!important;gap:4px!important;border-radius:0!important}
+.seg button,.wseg a{height:32px;min-height:32px;padding:0 12px!important;border-radius:4px!important;font-size:14px;color:var(--mute);background:none;display:inline-flex;align-items:center}
+.seg button:hover,.wseg a:hover{color:var(--ink);background:var(--hover)}
+.seg button.on,.wseg a.on{background:var(--tabon)!important;color:var(--ink);font-weight:500;box-shadow:none!important}
 .radar{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:6px!important;margin-bottom:10px!important}
 .rc{padding:7px 10px!important;gap:1px!important}
 .rc .rl{font-size:10px}
