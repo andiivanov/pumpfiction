@@ -1039,5 +1039,14 @@ function init(){const lb=document.getElementById('langb'),lm=document.querySelec
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+<script>
+// Data refresh: the server updates hourly; a page left open must not keep showing old scores.
+(()=>{let base=null,dirty=false,last=Date.now();const H=()=>fetch('/sig/scores.json?nc='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>j.ts).catch(()=>null);
+['click','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>last=Date.now(),{passive:true}));
+const go=()=>{if(document.hidden){dirty=true;return}if(Date.now()-last>60000)location.reload();else setTimeout(go,30000)};
+const check=async()=>{const t=await H();if(t==null)return;if(base==null){base=t;return}if(t>base)go()};
+setTimeout(check,5000);setInterval(check,5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dirty)location.reload();else check()}});})();
+</script>
 </body>
 </html>
