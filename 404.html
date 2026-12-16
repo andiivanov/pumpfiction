@@ -357,6 +357,23 @@ footer{color:var(--mute2);font-size:12px}
 /* plain black background, no dot grid */
 :root:not([data-theme=light]){--bg:#000}
 body{background:var(--bg)!important}
+
+/* header v6: tabs centered on the page; compact radar cards in one even row */
+@media(min-width:901px){
+.top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important}
+.top h1{grid-column:1!important;justify-self:start}
+.top .tabs{grid-column:2!important;justify-self:center}
+.top .meta{grid-column:3!important;justify-self:end;margin-right:72px}
+.lang{grid-column:3!important;justify-self:end;margin-right:36px}
+.theme{grid-column:3!important;justify-self:end}
+.top .kpis{grid-column:1/-1!important;justify-content:center}}
+.radar{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:6px!important;margin-bottom:10px!important}
+.rc{padding:7px 10px!important;gap:1px!important}
+.rc .rl{font-size:10px}
+.rc .rm{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rc .rm b{font-size:14px}
+.rc .rv{font-size:13px!important}
+.rc .rs{font-size:11px!important}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[i])?t.tHead.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -800,7 +817,7 @@ function sortRows(L){if(srt.k)return [...L].sort((a,b)=>((a[srt.k]??-1e15)-(b[sr
 function radarView(R){const el=document.getElementById('radar');if(!el)return;const now=Date.now()/1000;
 const best=(key,ok)=>R.filter(r=>r[key]!=null&&(!ok||ok(r))).sort((a,b)=>b[key]-a[key])[0];
 const ev=R.flatMap(r=>r.ev.filter(e=>e.type!=='large_transfer'&&now-e.ts<36*3600)).sort((a,b)=>b.ts-a.ts)[0];
-const card=(lab,r,val,sub)=>r?`<button class="rc" data-t="${r.k}"><span class="rl">${lab}</span><b>${r.k}</b><span class="rv">${val}</span><span class="rs">${sub}</span></button>`:'';
+const card=(lab,r,val,sub)=>r?`<button class="rc" data-t="${r.k}"><span class="rl">${lab}</span><span class="rm"><b>${r.k}</b><span class="rv">${val}</span></span><span class="rs">${sub}</span></button>`:'';
 const a=best('acc'),d=best('dist'),o=best('oip'),q=best('sq',r=>r.sqOk),c=R.filter(r=>r.C!=null).sort((x,y)=>y.C-x.C)[0];
 const f=r=>r.a&&r.a.f||{},pc=v=>v==null?'н/д':(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+'%';
 const cs=fn=>{try{return fn()}catch(e){return ''}};
