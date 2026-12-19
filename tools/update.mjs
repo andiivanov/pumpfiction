@@ -8,7 +8,8 @@ const SITE = process.env.SITE || 'https://pumpfiction.cc/';
 const OUT = process.env.OUT || '_site';
 const MOCK = process.env.MOCK === '1';
 const ARCH = (process.env.ARCHIVE_RPCS || 'https://bsc.api.pocket.network,https://bsc.api.pocket.network').split(',');
-const RPCS = (process.env.RPCS || 'https://bsc-rpc.publicnode.com,https://bsc.drpc.org,https://1rpc.io/bnb,https://bsc-dataseed.binance.org/').split(',');
+// 19.12 probe: drpc (100-block cap), 1rpc (50-block cap) and bsc-dataseed (limit exceeded) never serve our eth_getLogs; publicnode and pocket do
+const RPCS = (process.env.RPCS || 'https://bsc-rpc.publicnode.com,https://bsc.api.pocket.network,https://bsc-rpc.publicnode.com,https://bsc.api.pocket.network').split(',');
 const TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const MULTI = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const SHARDS = '0123456789abcdef'.split('');

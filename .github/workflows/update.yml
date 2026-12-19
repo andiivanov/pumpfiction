@@ -16,6 +16,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
@@ -37,6 +38,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
       - name: Upload site
         if: ${{ !inputs.dry }}
         uses: actions/upload-pages-artifact@v3
@@ -49,6 +51,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
 
   deploy:
     needs: build
@@ -82,6 +85,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
       # 15.12: every file was served but no token had an accumulation score, and the page came up empty. Check the data too.
       - name: Check the published data
         id: sanity
@@ -89,6 +93,13 @@ jobs:
         continue-on-error: true
         shell: bash
         run: node tools/sanity.mjs | tee sanity.txt
+      - name: Report recovery
+        if: ${{ success() && steps.sanity.outcome == 'success' }}
+        run: node tools/alert.mjs --recovered
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
       - name: Alert about the data
         if: ${{ steps.sanity.outcome == 'failure' }}
         run: |
@@ -96,6 +107,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
 
   # Keeps the hourly chain alive: if no tick is waiting (cancelled, failed or never started), start one.
   watchdog:
