@@ -211,9 +211,29 @@ export async function run(S, { net, mock, log, force, added }) {
       if (dir === 'long' || dir === 'short') e.call = safeCall(() => callLevels(dir, x.v, Hh.t, a.p || [], st.last));
       E.list.push(e); recd.push(`${k} ${K[0]} ${dir} ${new Date(st.last * 1000).toISOString().slice(5, 16)} @${x.v}`); }
     log && log('recovered signals:', recd.length, recd.join('; ')); }
+  // call policy (21.12): fewer calls — no squeeze calls, distribution only from 90, one open call per token
+  const CP = cfg.calls || {};
+  const callWhy = (k, ev) => {
+    if (CP.types && !CP.types.includes(ev.type)) return 'тип без кола';
+    const min = (CP.min_score || {})[ev.type]; if (min != null && ev.score != null && ev.score < min) return `score ниже ${min}`;
+    if (CP.one_per_token !== false) {
+      if (made.some(x => x.a === k && x.call)) return 'по токену уже есть кол';
+      const P = (Hh.k[k] || {}).p || [];
+      for (const e of E.list) {
+        if (e.a !== k || !e.call || !e.call.sl || e.call.res || now - e.ts > 168 * 3600) continue;
+        const path = []; for (let i = 0; i < Hh.t.length; i++) if (Hh.t[i] > e.ts && P[i] != null) path.push(P[i]);
+        if (!callOutcome(e.dir, e.call, path)) return 'по токену открыт кол от ' + new Date(e.ts * 1000).toISOString().slice(5, 10).split('-').reverse().join('.');
+      }
+    }
+    return null;
+  };
   for (const k of TK) {
     const { mm, sc, stale } = M[k]; if (stale) continue;
-    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) made.push({ a: k, ...ev, m: tgSnap(M[k]), ...(ev.dir === 'long' || ev.dir === 'short' ? { call: safeCall(() => callLevels(ev.dir, M[k].row.p, Hh.t, (Hh.k[k] || {}).p || [], now)) } : {}) });
+    for (const ev of detectEvents(k, sc, mm, E.state, now, cfg)) {
+      const o = { a: k, ...ev, m: tgSnap(M[k]) };
+      if (ev.dir === 'long' || ev.dir === 'short') { const why = callWhy(k, ev); if (why) o.nocall = why; else o.call = safeCall(() => callLevels(ev.dir, M[k].row.p, Hh.t, (Hh.k[k] || {}).p || [], now)); }
+      made.push(o);
+    }
   }
   // large transfers: one event per token and direction per run (several transfers of one operation are not separate signals)
   const seen = new Set(E.seenTx), agg = new Map();
@@ -298,7 +318,7 @@ export async function run(S, { net, mock, log, force, added }) {
   if (TG.enabled && BOT && made.length) {
     let sent = 0, ev = 0;
     for (const e of made) {
-      if (!TG.types.includes(e.type)) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
+      if (!TG.types.includes(e.type)) continue; if ((e.dir === 'long' || e.dir === 'short') && !e.call) continue; if (TG.watchlist.length && !TG.watchlist.includes(e.a)) continue; if (e.score != null && e.score < TG.threshold) continue;
       const txt = tgCard(e, e.m || {}, now);
       ev++;
       for (const [chat, u] of Object.entries(BOT.st.subs)) if (tgWants(u, e.a)) { try { if (await BOT.send(chat, txt)) sent++; } catch (x) { } }
