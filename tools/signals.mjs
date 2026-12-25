@@ -93,12 +93,13 @@ export function detectEvents(asset, sc, m, state, now, c) {
   {
     // v1.3: direction from positioning — crowded shorts (they pay funding) on rising OI is a long call, crowded longs a short call
     const d = sc.sqDir && sc.sqOk ? (sc.sqDir === 'short' ? 'long' : 'short') : 'neutral';
-    ev.push({ type: 'oi_expansion', dir: d, score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; ` + (d === 'neutral' ? 'направление не определено' : `фандинг ${sc.f.F8}% за 8ч — перегружены ${sc.sqDir === 'short' ? 'шорты' : 'лонги'}`) });
+    ev.push({ type: 'oi_expansion', dir: d, score: sc.oip, prio: pr(sc.oip), reason: `OI в токенах ${fmtP(m.dOI24)} за 24ч, OI/капа ${Math.round(sc.f.oiMc)}%; ` + (d === 'neutral' ? 'направление не определено' : `фандинг ${fmtF(sc.f.F8)} за 8ч — перегружены ${sc.f.F8 < 0 ? 'шорты' : 'лонги'}`) });
   }
   if (sc.sq != null && crossings(state, k + '|sq_' + sc.sqDir, sc.sq, now, c, sc.oip >= c.events.sq_oip && sc.sqOk))
     ev.push({ type: 'squeeze_setup', dir: sc.sqDir === 'short' ? 'long' : 'short', side: sc.sqDir, score: sc.sq, prio: pr(sc.sq), reason: `${sc.sqDir === 'short' ? 'шорт' : 'лонг'}-сквиз: OI pressure ${Math.round(sc.oip)}, фандинг ${sc.f.F8}% за 8ч` + (sc.f.R != null ? `, топ-трейдеры ${sc.f.R}` : ', направление по фандингу') });
   return ev;
 }
+const fmtF = v => v == null ? 'н/д' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3).replace('.', ',') + '%';
 const fmtP = v => v == null ? 'н/д' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
 
 // ---------- forward test (section 12) ----------
